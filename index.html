@@ -86,7 +86,7 @@
             <span class="block text-base sm:text-xl font-black text-orange-700">⭐ 우리의 5단계 그랜드 오픈 여정</span>
             <div id="stepList" class="space-y-2.5 mt-3"></div>
             <button type="button" onclick="go('practice')" class="mt-3 w-full flex items-center gap-3 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50 hover:bg-emerald-100 p-3 text-left">
-                <span class="text-2xl">🎧</span><span class="min-w-0"><span class="block text-sm sm:text-base font-black text-emerald-900">혼자 연습하기</span><span class="block text-[11px] sm:text-xs text-emerald-800">개수 세기 · 백 단위·천 단위 숫자 읽기 · 엔화로 가격 말하기</span><span class="block text-[11px] sm:text-xs text-emerald-700 mt-0.5">언제든지 혼자 연습해요. 연습 기록이 남아 선생님의 피드백을 받을 수 있어요.</span></span><span class="ml-auto text-emerald-700 font-black">→</span>
+                <span class="text-2xl">🎧</span><span class="min-w-0"><span class="block text-sm sm:text-base font-black text-emerald-900">혼자 연습하기</span><span class="block text-[11px] sm:text-xs text-emerald-800"><b>연습 내용</b> · 개수 세기 · 백 단위·천 단위 숫자 읽기 · 엔화로 가격 말하기</span><span class="block text-[11px] sm:text-xs text-emerald-700 mt-0.5">언제, 어디서든지 혼자 연습할 수 있어요.<br>개인 누적 연습 기록을 확인할 수 있고, 선생님의 피드백을 받을 수 있어요.</span></span><span class="ml-auto text-emerald-700 font-black">→</span>
             </button>
         </div>
 
@@ -255,7 +255,7 @@
         <div class="shrink-0">
             <div class="flex items-center justify-between border-b border-orange-100 pb-3">
                 <button onclick="go('main')" class="text-sm font-bold text-orange-600 hover:text-orange-800">← 메인</button>
-                <div class="text-center min-w-0 px-2"><span class="text-base font-extrabold text-orange-950">STEP 5. 일본에 한식 팝업 열기 기획하기</span><p class="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">지역·손님·메뉴·배려를 정해 홍보지 한 장을 완성해요.</p></div>
+                <div class="text-center min-w-0 px-2"><span class="text-base font-extrabold text-orange-950">STEP 5. 일본에 한식 팝업 열기</span><p class="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">지역·손님·메뉴·배려를 정해 홍보지 한 장을 완성해요.</p></div>
                 <span class="js-group-label text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-md"></span>
             </div>
             <div class="bg-orange-50 border border-orange-200 rounded-2xl p-3.5 mt-2 flex items-center justify-between">
@@ -328,10 +328,11 @@
                 <div class="text-center min-w-0 px-2"><span class="text-base font-extrabold text-orange-950">🎧 혼자 연습하기</span><p class="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">연습 기록이 남아 선생님의 피드백을 받을 수 있어요.</p></div>
                 <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md">개인 연습</span>
             </div>
-            <div class="grid grid-cols-3 gap-2 mt-3">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
                 <button data-tabgroup="pr" data-tab="count" onclick="prTab('count')" class="tab-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold">🐙 개수 세기</button>
                 <button data-tabgroup="pr" data-tab="money" onclick="prTab('money')" class="tab-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold">💴 엔화와 숫자</button>
                 <button data-tabgroup="pr" data-tab="price" onclick="prTab('price')" class="tab-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold">🗣️ 가격 말하기</button>
+                <button data-tabgroup="pr" data-tab="mine" onclick="prTab('mine')" class="tab-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold">📈 내 기록</button>
             </div>
         </div>
         <div id="prBody" class="flex-1 overflow-y-auto my-3 pr-1 space-y-4"></div>
@@ -477,11 +478,11 @@ const TARGETS = [
     { id: 'solo', jp: '一人ごはんの方', kr: '혼밥 손님' }, { id: 'fan', jp: '韓国好きの若者', kr: '한국을 좋아하는 젊은이' }
 ];
 const STEPS = [
-    { n: 1, screen: 'step1', title: '일본음식 도감 완성하기' },
-    { n: 2, screen: 'step2', title: '오늘의 추천 메뉴 입간판 만들기' },
-    { n: 3, screen: 'step3', title: '주문 관련 회화 익히기' },
-    { n: 4, screen: 'step4', title: '일본 식문화 사건 파일 풀기' },
-    { n: 5, screen: 'step5', title: '일본에 한식 팝업 열기 기획하기' }
+    { n: 1, screen: 'step1', title: '일본음식 도감 완성하기', q: '일본 사람들은 어떤 음식을, 왜 좋아할까?' },
+    { n: 2, screen: 'step2', title: '오늘의 추천 메뉴 입간판 만들기', q: '지나가던 손님의 발길을 멈추게 하려면?' },
+    { n: 3, screen: 'step3', title: '주문 관련 회화 익히기', q: '일본 식당에서 직접 주문하고 계산할 수 있을까?' },
+    { n: 4, screen: 'step4', title: '일본 식문화 사건 파일 풀기', q: '일본 사람은 왜 그렇게 행동할까?' },
+    { n: 5, screen: 'step5', title: '일본에 한식 팝업 열기', q: '어떤 한식으로 일본 사람의 마음을 사로잡을까?' }
 ];
 
 /* =====================================================================
@@ -1016,7 +1017,7 @@ const GUIDE_NAME = 'おにぎりくん';
 const GUIDE_PIC = 'aihelp';                // images/aihelp.png 가 있으면 캐릭터 그림으로 교체됨
 /* 동그란 스티커 그림을 원형으로 꽉 차게 보여 준다 */
 function guideAvatar(size, emojiCls = 'text-xl') { return `<span class="${size} rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 bg-green-200">${picHTML(GUIDE_PIC, '🍙', 'w-full h-full scale-[1.19]', emojiCls)}</span>`; }
-const STEP_NAMES = { step1: '1단계 일본음식 도감 완성하기', step2: '2단계 추천 메뉴 입간판', step3: '3단계 주문 회화', step4: '4단계 식문화 사건 파일', step5: '5단계 한식 팝업 기획' };
+const STEP_NAMES = { step1: '1단계 일본음식 도감 완성하기', step2: '2단계 추천 메뉴 입간판', step3: '3단계 주문 회화', step4: '4단계 식문화 사건 파일', step5: '5단계 한식 팝업 열기' };
 const GUIDE_CHIPS = {
     step1: ['이 음식은 어느 나라에서 시작됐을까요?', '어떤 재료가 들어갈까요?', '일본어 이름은 무슨 뜻이에요?'],
     step2: ['손님이 멈춰 서게 하는 한 줄은 어떻게 쓸까요?', '이 음식은 어떻게 먹으면 맛있을까요?', '일본어 숫자는 어떻게 읽나요?'],
@@ -1151,7 +1152,7 @@ function renderMain() {
         const pill = locked ? 'bg-gray-400' : st.done ? 'bg-blue-900' : 'bg-orange-600';
         return `<div onclick="go('${s.screen}')" class="flex items-center ${box} rounded-2xl p-3.5 cursor-pointer">
             <div class="w-7 h-7 ${mark} text-white rounded-lg flex items-center justify-center text-xs font-bold mr-3 shrink-0">${locked ? '🔒' : st.done ? '✓' : s.n}</div>
-            <span class="text-sm sm:text-base font-bold text-gray-900">${s.n}단계: ${esc(s.title)}</span>
+            <span class="min-w-0 pr-2"><span class="block text-sm sm:text-base font-bold text-gray-900">${s.n}단계: ${esc(s.title)}</span><span class="block text-[11px] sm:text-xs font-medium ${locked ? 'text-gray-400' : 'text-gray-500'} mt-0.5">${esc(s.q)}</span></span>
             <span class="ml-auto text-xs ${pill} text-white px-2.5 py-1 rounded-full font-bold shrink-0">${locked ? '잠김' : esc(st.text)}</span>
         </div>`;
     }).join('');
@@ -2740,12 +2741,73 @@ function prTab(t) {
     ui.prTab = t; stopPrListen();
     document.querySelectorAll('[data-tabgroup="pr"]').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
     if (t === 'price' && !ui.prPrice) prNewPrice();
+    if (t === 'mine') prLoadMine();
     renderPractice();
 }
 function renderPractice() {
     const box = $('prBody'); if (!box) return;
-    box.innerHTML = ui.prTab === 'money' ? prMoneyHTML() : ui.prTab === 'price' ? prPriceHTML() : prCountHTML();
+    box.innerHTML = ui.prTab === 'money' ? prMoneyHTML() : ui.prTab === 'price' ? prPriceHTML() : ui.prTab === 'mine' ? prMineHTML() : prCountHTML();
 }
+/* ---- ④ 내 기록 (나만 볼 수 있음: 서버 함수 my_practice 가 내 이름의 기록만 돌려줌) ---- */
+async function prLoadMine() {
+    ui.prMine = { loading: true };
+    if (!ONLINE || !Sync.sb) { ui.prMine = { err: 'offline' }; renderPractice(); return; }
+    try { await flushEvents(); } catch (e) { }
+    const { data, error } = await Sync.sb.rpc('my_practice');
+    if (error) { ui.prMine = { err: /my_practice|function|schema/i.test(error.message || '') ? 'nofunc' : 'net' }; renderPractice(); return; }
+    const rows = (data || []).slice().reverse().map(r => ({ ts: new Date(r.ts), p: r.payload || {} }));
+    ui.prMine = { rows, at: Date.now() };
+    if (ui.screen === 'practice' && ui.prTab === 'mine') renderPractice();
+}
+function prMineHTML() {
+    const M = ui.prMine || {};
+    if (M.loading) return '<p class="text-center text-sm text-gray-500 py-10">📈 내 기록을 불러오는 중…</p>';
+    if (M.err) return `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm text-amber-900 text-center">${M.err === 'nofunc' ? '선생님이 서버 설정을 마치면 내 기록을 볼 수 있어요.' : M.err === 'offline' ? '인터넷에 연결되어 있어야 내 기록을 볼 수 있어요.' : '기록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'}
+        <button type="button" onclick="prLoadMine();renderPractice()" class="block mx-auto mt-2 text-xs font-bold underline">다시 불러오기</button></div>`;
+    const rows = M.rows || [];
+    const d = t => `${t.getMonth() + 1}/${t.getDate()}`;
+    const price = rows.filter(r => r.p.corner === 'price' && r.p.done && !r.p.retry);
+    const cnt = rows.filter(r => r.p.corner === 'count' && r.p.done && r.p.listen != null);
+    const pracDone = rows.filter(r => r.p.corner === 'count' && r.p.practice).length;
+    const qWrong = {}; rows.filter(r => r.p.corner === 'price' && r.p.q && !r.p.first).forEach(r => { qWrong[r.p.n] = (qWrong[r.p.n] || 0) + 1; });
+    const oftenWrong = Object.entries(qWrong).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, k]) => ({ n: +n, k })).filter(x => PR_MART.some(m => m.n === x.n));
+    if (!price.length && !cnt.length && !pracDone) return `<div class="bg-white border border-gray-200 rounded-2xl p-6 text-center space-y-2"><p class="text-3xl">🌱</p><p class="text-sm font-black text-gray-800">아직 기록이 없어요.</p><p class="text-xs text-gray-500">개수 세기 퀴즈나 가격 말하기를 끝까지 풀면 여기에 쌓여요.</p></div>`;
+    /* 막대그래프 (최근 10판) */
+    const bars = (list, val, max, color, label) => {
+        const L = list.slice(-10);
+        return `<div class="flex items-end gap-1.5 h-28 border-b border-gray-200 px-1">${L.map((r, i) => { const v = val(r); return `<div class="flex-1 flex flex-col items-center justify-end h-full"><span class="text-[10px] font-black text-gray-700">${v}</span><div class="w-full rounded-t-md ${color}" style="height:${Math.max(4, v / max * 100)}%"></div></div>`; }).join('')}</div>
+            <div class="flex gap-1.5 px-1 mt-1">${L.map(r => `<span class="flex-1 text-center text-[9px] text-gray-400">${d(r.ts)}</span>`).join('')}</div>
+            <p class="text-[10px] text-gray-400 text-right">${label}</p>`;
+    };
+    const change = (a, b, unit, lowerBetter) => {
+        if (a == null || b == null) return '';
+        const diff = Math.round((b - a) * 10) / 10, good = lowerBetter ? diff < 0 : diff > 0;
+        if (!diff) return `<span class="text-gray-500">처음과 같아요</span>`;
+        return `<span class="${good ? 'text-emerald-700' : 'text-amber-700'} font-black">${good ? '👍 ' : ''}처음보다 ${Math.abs(diff)}${unit} ${lowerBetter ? (diff < 0 ? '빨라졌어요' : '느려졌어요') : (diff > 0 ? '올랐어요' : '내려갔어요')}</span>`;
+    };
+    const thinks = price.filter(r => r.p.think_med != null);
+    const priceBox = price.length ? `<div class="bg-white border-2 border-orange-200 rounded-3xl p-4 space-y-2">
+        <div class="flex items-center justify-between"><p class="text-sm font-black text-gray-900">🗣️ 가격 말하기</p><p class="text-xs text-gray-500">${price.length}판 · 최고 ${Math.max(...price.map(r => r.p.score))}점</p></div>
+        ${bars(price, r => r.p.score, 10, 'bg-orange-400', '한 번에 맞힌 문제 수 (10점 만점)')}
+        <p class="text-xs">${price.length > 1 ? change(price[0].p.score, price[price.length - 1].p.score, '점', false) : '한 판 더 풀면 변화가 보여요.'}</p>
+        ${thinks.length ? `<p class="text-xs text-gray-700">⏱️ 말하기 시작까지: <b>${thinks.map(r => r.p.think_med + '초').slice(-6).join(' → ')}</b> ${thinks.length > 1 ? '<br>' + change(thinks[0].p.think_med, thinks[thinks.length - 1].p.think_med, '초', true) : ''}</p>` : ''}
+        ${oftenWrong.length ? `<div class="bg-orange-50 rounded-2xl p-3 space-y-1.5"><p class="text-xs font-black text-orange-900">🔁 내가 자주 틀린 금액</p><p class="text-xs jp-font">${oftenWrong.map(x => `<b>${yen(x.n)}円</b> <span class="text-gray-500">(${x.k}번)</span>`).join(' · ')}</p>
+            <button type="button" onclick="prNewPrice(true, [${oftenWrong.map(x => x.n).join(',')}]);prTab('price')" class="w-full py-2.5 rounded-xl bg-orange-600 text-white font-black text-xs">이 금액들만 다시 연습하기</button></div>` : ''}
+    </div>` : '';
+    const cTimes = cnt.filter(r => r.p.think_listen != null || r.p.think_speak != null);
+    const cntBox = cnt.length || pracDone ? `<div class="bg-white border-2 border-emerald-200 rounded-3xl p-4 space-y-2">
+        <div class="flex items-center justify-between"><p class="text-sm font-black text-gray-900">🐙 개수 세기</p><p class="text-xs text-gray-500">연습 ${pracDone}번 · 퀴즈 ${cnt.length}번</p></div>
+        ${cnt.length ? `${bars(cnt, r => r.p.score, 10, 'bg-emerald-400', '퀴즈 점수 (듣기 5 + 말하기 5)')}
+        <p class="text-xs text-gray-700">최근 퀴즈: 👂 듣고 옮기기 <b>${cnt[cnt.length - 1].p.listen}/5</b> · 🗣️ 보고 말하기 <b>${cnt[cnt.length - 1].p.speak}/5</b></p>
+        <p class="text-xs">${cnt.length > 1 ? change(cnt[0].p.score, cnt[cnt.length - 1].p.score, '점', false) : '한 번 더 풀면 변화가 보여요.'}</p>
+        ${cTimes.length ? `<p class="text-xs text-gray-700">⏱️ 대답까지(듣기·말하기): <b>${cTimes.slice(-4).map(r => `${r.p.think_listen ?? '-'}·${r.p.think_speak ?? '-'}초`).join(' → ')}</b></p>` : ''}` : '<p class="text-xs text-gray-500">퀴즈를 풀면 점수 그래프가 생겨요.</p>'}
+    </div>` : '';
+    const last = rows[rows.length - 1];
+    return `<div class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-900 leading-relaxed">🔒 이 기록은 <b>나만</b> 볼 수 있어요. (선생님은 피드백을 위해 함께 봐요) ${last ? `· 마지막 연습 ${d(last.ts)}` : ''}
+        <button type="button" onclick="prLoadMine();renderPractice()" class="ml-1 underline font-bold">새로 고침</button></div>
+        ${priceBox}${cntBox}`;
+}
+
 /* ---- 공통: 연습실용 음성 인식 ---- */
 function stopPrListen() { if (ui.prRec) { try { ui.prRec.abort(); } catch (e) { } } ui.prRec = null; }
 function prListen(onAlts) {
@@ -2987,9 +3049,11 @@ function prMoneyHTML() {
 }
 
 /* ---- ③ 가격 말하기 10문항 ---- */
-function prNewPrice(onlyWrong) {
+function prNewPrice(onlyWrong, nums) {
     let items;
-    if (onlyWrong && ui.prPrice && ui.prPrice.wrong.length) items = ui.prPrice.wrong.map(x => ({ ...x }));
+    const mk = m => ({ kind: 'mart', img: `images/mart_${m.n}.jpg`, name: m.kana, kr: m.kr, n: m.n });
+    if (nums && nums.length) { items = shuffle(PR_MART.filter(m => nums.includes(m.n))).map(mk); onlyWrong = true; }   // 내 기록: 자주 틀린 금액 다시
+    else if (onlyWrong && ui.prPrice && ui.prPrice.wrong.length) items = ui.prPrice.wrong.map(x => ({ ...x }));
     else {
         /* 마트 사진 50장 중 10장을 무작위로 (사진에서 가장 크게 보이는 금액이 정답) */
         items = shuffle(PR_MART).slice(0, 10).map(m => ({ kind: 'mart', img: `images/mart_${m.n}.jpg`, name: m.kana, kr: m.kr, n: m.n }));
