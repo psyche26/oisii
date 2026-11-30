@@ -1953,12 +1953,30 @@ function confirmSpoken() {
     rl.fb = null; rl.hint = false; rl.msg = ''; ui.free = null; rl.cursor++; rl.phase = 'choose'; relayAdvance(rl); save(); renderRelay(); refreshDerived();
 }
 function resetRelay() { if (!confirm('3단계 회화를 처음부터 다시 할까요?')) return; stopListen(); const g = myGroup(), old = g.relay.log || []; g.relay = newRelay(); g.relay.log = old; save(); renderRelay(); refreshDerived(); }
+/* 일본어 목소리 고르기: 기기마다 들어 있는 목소리가 달라서, 자연스러운 목소리부터 순서대로 찾는다.
+   Edge의 Nanami(자연스러운 신경망 음성) > Chrome의 Google 日本語 > 애플(Kyoko 등) > 그 밖 > 윈도우 옛 음성(Haruka·Ayumi·Ichiro) */
+function jaVoiceScore(v) {
+    const n = v.name || '';
+    if (/Natural|Online/i.test(n) && /Nanami|Keita|Aoi|Daichi|Mayu|Naoki|Shiori/i.test(n)) return 100;
+    if (/Google/i.test(n)) return 90;
+    if (/Kyoko|O-ren|Otoya|Hattori|Siri/i.test(n)) return 80;
+    if (/Haruka|Ayumi|Ichiro|Sayaka/i.test(n)) return 10;
+    return 50;
+}
+let JA_VOICE = null;
+function pickJaVoice() {
+    try { const vs = speechSynthesis.getVoices().filter(x => /^ja/i.test(x.lang)); JA_VOICE = vs.sort((a, b) => jaVoiceScore(b) - jaVoiceScore(a))[0] || null; } catch (e) { }
+    return JA_VOICE;
+}
+try { pickJaVoice(); speechSynthesis.addEventListener('voiceschanged', pickJaVoice); } catch (e) { }
 function speakJa(t, auto) {   // auto=true: 자동 재생(안내창 없이, 앞의 소리를 끊지 않고 이어서)
     try {
         if (!('speechSynthesis' in window)) throw 0;
-        const v = speechSynthesis.getVoices().find(x => /^ja/i.test(x.lang));
+        const v = JA_VOICE || pickJaVoice();
         if (!v) { if (!auto) toast('이 기기에는 일본어 음성이 없어요. 소리 내어 직접 읽어 보세요!'); return; }
-        const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.voice = v; u.rate = 0.95;
+        const u = new SpeechSynthesisUtterance(t); u.lang = 'ja-JP'; u.voice = v;
+        /* 빠르기: 짧은 낱말(ひとつ 등)은 또박또박 더 천천히, 문장은 조금 천천히 */
+        u.rate = String(t).replace(/\s/g, '').length <= 6 ? 0.75 : 0.85;
         if (!auto) speechSynthesis.cancel();
         speechSynthesis.speak(u);
     } catch (e) { if (!auto) toast('이 기기에서는 소리 듣기를 쓸 수 없어요.'); }
@@ -2852,21 +2870,38 @@ const prC = () => ui.prCount || (ui.prCount = { mode: 'practice', n: 0, logged: 
 const prRand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 /* 다코야키 옮기기: 짧게 누르면 반대편으로, 끌어서 놓으면 놓은 곳으로 */
-function prTakoMove(from, to) {
-    const c = prC(); if (from === to) return;
+/* 다코야키 옮기기: 학생이 고른 바로 그 다코야키가 움직인다.
+   moved = 접시에 올라간 다코야키들의 "팬 자리 번호" 목록 (접시에 놓인 순서대로) */
+function prTakoMove(from, to, slot) {
+    const c = prC(); if (from === to) return false;
+    let mv;
+    if (c.mode === 'practice') mv = (c.moved ||= []);
+    else if (c.mode === 'quiz') { const q = c.qs[c.i]; if (q.part !== 'listen' || q.res) return false; mv = (q.moved ||= []); }
+    else return false;
+    if (to === 'dish') { if (mv.length >= 10 || mv.includes(slot)) return false; mv.push(slot); }
+    else { const k = mv.indexOf(slot); if (k < 0) return false; mv.splice(k, 1); }
     if (c.mode === 'practice') {
-        if (to === 'dish') { if (c.n >= 10) return; c.n++; speakJa(CNT10[c.n]); }
-        else { if (c.n <= 0) return; c.n--; if (c.n) speakJa(CNT10[c.n]); }
+        c.n = mv.length;
+        if (to === 'dish') speakJa(CNT10[c.n]); else if (c.n) speakJa(CNT10[c.n]);
         if (c.n === 10 && !c.logged) { c.logged = true; logEvent('practice', { corner: 'count', practice: true }, 'practice'); }
-    } else if (c.mode === 'quiz') {
-        const q = c.qs[c.i]; if (q.part !== 'listen' || q.res) return;
-        if (to === 'dish') { if (q.dish >= 10) return; q.dish++; } else { if (q.dish <= 0) return; q.dish--; }
-    }
+    } else c.qs[c.i].dish = mv.length;
     renderPractice();
+    return true;
 }
-function prTakoDown(ev, from) {
+/* 옮긴 다코야키가 원래 자리에서 새 자리로 날아가는 모습 */
+function prTakoFly(fromRect, imgSrc, slot, to) {
+    const box = $(to === 'dish' ? 'prDish' : 'prPan'), dst = box && box.querySelector(`[data-slot="${slot}"]`);
+    if (!dst) return;
+    const d = dst.getBoundingClientRect(); dst.style.visibility = 'hidden';
+    const g = document.createElement('img'); g.src = imgSrc;
+    g.style.cssText = `position:fixed;left:${fromRect.left}px;top:${fromRect.top}px;width:${fromRect.width}px;height:${fromRect.height}px;z-index:9999;pointer-events:none;transition:left .28s ease-out,top .28s ease-out,width .28s,height .28s;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))`;
+    document.body.appendChild(g);
+    requestAnimationFrame(() => requestAnimationFrame(() => { g.style.left = d.left + 'px'; g.style.top = d.top + 'px'; g.style.width = d.width + 'px'; g.style.height = d.height + 'px'; }));
+    setTimeout(() => { g.remove(); dst.style.visibility = ''; }, 320);
+}
+function prTakoDown(ev, from, slot) {
     ev.preventDefault();
-    const src = ev.currentTarget, r = src.getBoundingClientRect(), x0 = ev.clientX, y0 = ev.clientY;
+    const src = ev.currentTarget, r = src.getBoundingClientRect(), x0 = ev.clientX, y0 = ev.clientY, imgSrc = src.src;
     let g = null;
     const move = e => {
         if (!g && Math.hypot(e.clientX - x0, e.clientY - y0) < 8) return;      // 조금만 움직이면 '누르기'로 봄
@@ -2877,17 +2912,22 @@ function prTakoDown(ev, from) {
     const up = e => {
         document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
         if (e.type !== 'pointerup') { if (g) { g.remove(); src.style.opacity = ''; } return; }
-        if (!g) { prTakoMove(from, from === 'pan' ? 'dish' : 'pan'); return; }   // 누르기
-        g.remove(); src.style.opacity = '';
+        if (!g) {                                                                  // 누르기: 누른 그 다코야키가 반대편으로 날아감
+            const to = from === 'pan' ? 'dish' : 'pan';
+            if (prTakoMove(from, to, slot)) prTakoFly(r, imgSrc, slot, to);
+            return;
+        }
+        const gr = g.getBoundingClientRect(); g.remove(); src.style.opacity = '';
         const inBox = id => { const d = $(id); if (!d) return false; const b = d.getBoundingClientRect(); return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; };
-        if (inBox('prDish')) prTakoMove(from, 'dish'); else if (inBox('prPan')) prTakoMove(from, 'pan');
+        const to = inBox('prDish') ? 'dish' : inBox('prPan') ? 'pan' : null;
+        if (to && prTakoMove(from, to, slot)) prTakoFly(gr, imgSrc, slot, to);
     };
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
 }
 
 /* 퀴즈 만들기 */
 function prCountQuiz() {
-    const listen = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, 5).map(t => ({ part: 'listen', want: t, dish: 0 }));
+    const listen = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).slice(0, 5).map(t => ({ part: 'listen', want: t, dish: 0, moved: [] }));
     const speak = []; let k = prRand(2, 6), prev = 0;
     for (let j = 0; j < 5; j++) {
         if (j) { let d; do { d = (Math.random() < 0.5 ? -1 : 1) * prRand(1, 3); } while (k + d < 1 || k + d > 10); k += d; }
@@ -2942,7 +2982,7 @@ function prCountNext() {
     }
     renderPractice();
 }
-function prCountReset(mode) { stopPrListen(); ui.prMsg = ''; ui.prCount = { mode: mode || 'practice', n: 0, logged: prC().logged }; renderPractice(); }
+function prCountReset(mode) { stopPrListen(); ui.prMsg = ''; ui.prCount = { mode: mode || 'practice', n: 0, moved: [], logged: prC().logged }; renderPractice(); }
 
 function prCountHTML() {
     const c = prC();
@@ -2950,12 +2990,14 @@ function prCountHTML() {
     const theory = `<div class="bg-white border border-gray-200 rounded-2xl p-3"><p class="text-xs font-black text-gray-800 mb-1.5">📖 물건 세는 법 <span class="font-medium text-gray-500">(누르면 소리가 나요 · 아래 작은 글씨는 그냥 숫자 읽기)</span></p>
         <div class="grid grid-cols-5 gap-1.5">${CNT10.slice(1).map((w, i) => `<button type="button" onclick="speakJa('${w}')" class="rounded-xl border-2 ${i === 9 ? 'border-red-300 bg-red-50' : 'border-orange-200 bg-orange-50'} py-1.5 text-center hover:bg-orange-100"><span class="block text-[10px] font-bold text-gray-500">${i + 1}개</span><span class="block jp-font text-xs sm:text-sm font-black text-gray-900">${w}</span><span class="block jp-font text-[9px] text-gray-400">${NUM[i + 1]}</span></button>`).join('')}</div>
         <p class="text-[11px] text-gray-600 mt-1.5">• 몇 개예요? → <b class="jp-font">いくつですか</b> <button type="button" onclick="speakJa('いくつですか')">🔊</button> · 10개는 <b class="jp-font">とお</b>(「つ」가 붙지 않아요) · 11개부터는 숫자 그대로 <b class="jp-font">じゅういち</b>…</p></div>`;
-    const tako = (x, y, w, from, extra = '') => `<img src="images/pr_tako.png" alt="" draggable="false" ${from ? `onpointerdown="prTakoDown(event,'${from}')"` : ''} class="absolute select-none ${from ? 'cursor-pointer' : 'pointer-events-none'} ${extra}" style="left:${x}%;top:${y}%;width:${w}%;transform:translate(-50%,-50%);${from ? 'touch-action:none;' : ''}" onerror="this.outerHTML='<span class=&quot;absolute text-2xl&quot; style=&quot;left:${x}%;top:${y}%;transform:translate(-50%,-50%)&quot;>🐙</span>'">`;
+    const tako = (x, y, w, from, extra = '', slot = 0) => `<img src="images/pr_tako.png" alt="" draggable="false" data-slot="${slot}" ${from ? `onpointerdown="prTakoDown(event,'${from}',${slot})"` : ''} class="absolute select-none ${from ? 'cursor-pointer' : 'pointer-events-none'} ${extra}" style="left:${x}%;top:${y}%;width:${w}%;transform:translate(-50%,-50%);${from ? 'touch-action:none;' : ''}" onerror="this.outerHTML='<span class=&quot;absolute text-2xl&quot; style=&quot;left:${x}%;top:${y}%;transform:translate(-50%,-50%)&quot;>🐙</span>'">`;
     /* 팬과 접시 그리기: onDish=접시 개수, canMove=옮길 수 있나, bounceFrom=이 번호부터 새로 놓인 것(통통) */
-    const board = (onDish, canMove, bounceFrom = 99, label = '') => {
+    /* moved: 접시에 올라간 다코야키의 팬 자리 번호 목록(숫자를 주면 앞에서부터 그만큼) */
+    const board = (moved, canMove, bounceFrom = 99, label = '') => {
+        if (typeof moved === 'number') moved = Array.from({ length: moved }, (_, i) => i);
         const PDX = [22, 36, 50, 64, 78], PDY = [40, 62];
-        const pan = Array.from({ length: 10 }, (_, i) => i).filter(i => i >= onDish).map(i => tako(PAN_X[i % 6], PAN_Y[Math.floor(i / 6)], 13.5, canMove ? 'pan' : '')).join('');
-        const dish = Array.from({ length: onDish }, (_, i) => tako(PDX[i % 5], PDY[Math.floor(i / 5)], 15, canMove ? 'dish' : '', i >= bounceFrom ? 'animate-bounce' : '')).join('');
+        const pan = Array.from({ length: 10 }, (_, i) => i).filter(i => !moved.includes(i)).map(i => tako(PAN_X[i % 6], PAN_Y[Math.floor(i / 6)], 13.5, canMove ? 'pan' : '', '', i)).join('');
+        const dish = moved.map((sl, i) => tako(PDX[i % 5], PDY[Math.floor(i / 5)], 15, canMove ? 'dish' : '', i >= bounceFrom ? 'animate-bounce' : '', sl)).join('');
         return `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
             <div id="prPan" class="relative"><img src="images/pr_pan.png" alt="다코야키 팬" class="w-full select-none" draggable="false" onerror="this.style.background='#2b2b2b';this.style.minHeight='140px'">${pan}</div>
             <div><div id="prDish" class="relative rounded-2xl" style="${canMove ? 'outline:2px dashed #6ee7b7;outline-offset:2px' : ''}"><img src="images/pr_dish.png" alt="접시" class="w-full select-none" draggable="false">${dish}</div>
@@ -2972,7 +3014,7 @@ function prCountHTML() {
             <div class="bg-white border-2 border-emerald-300 rounded-3xl p-3 space-y-2">
                 <p class="text-sm font-black text-gray-800 text-center">👆 다코야키를 <b>누르거나 끌어서</b> 접시로 옮겨요. 앱이 읽어 주는 소리를 <b>입으로 따라 말해요.</b></p>
                 <p class="text-[11px] text-gray-500 text-center">접시의 다코야키를 누르면 팬으로 돌아가요.</p>
-                ${board(c.n, true, 99, `🍽️ 접시 · ${c.n}개`)}
+                ${board(c.moved || [], true, 99, `🍽️ 접시 · ${c.n}개`)}
                 <div class="flex flex-wrap gap-1 justify-center">${said}</div>
                 ${c.n >= 10 ? `<div class="bg-emerald-50 border border-emerald-300 rounded-2xl p-3 text-center space-y-2"><p class="text-sm font-black text-emerald-800">🎉 <span class="jp-font">とお</span>까지 옮겼어요!</p>
                     <button type="button" onclick="prCountQuiz()" class="w-full py-3 rounded-2xl bg-orange-500 text-white font-black text-sm">📝 퀴즈 풀러 가기</button></div>` : ''}
@@ -3000,7 +3042,7 @@ function prCountHTML() {
                 <p class="text-xs text-gray-700 mt-0.5">들려준 말: <b class="jp-font">${CNT10[q.want]}</b> = ${q.want}개 <button type="button" onclick="speakJa(CNT10[${q.want}])">🔊</button></p></div>${nextBtn}` : '';
         return `${head}<div class="bg-white border-2 border-sky-300 rounded-3xl p-3 space-y-2">
             <p class="text-sm font-black text-gray-800 text-center">👂 잘 듣고, 들린 개수만큼 접시에 옮겨요. <button type="button" onclick="speakJa(CNT10[${q.want}])" class="ml-1 px-2 py-1 rounded-lg bg-sky-100 text-sky-800 text-xs font-black">🔊 다시 듣기</button></p>
-            ${board(q.dish, !q.res, 99, q.res ? `🍽️ 접시 · ${q.dish}개` : '🍽️ 접시')}
+            ${board(q.moved || [], !q.res, 99, q.res ? `🍽️ 접시 · ${q.dish}개` : '🍽️ 접시')}
             ${q.res ? res : `<button type="button" onclick="prCountCheck()" class="w-full py-3 rounded-2xl bg-sky-600 text-white font-black text-sm" ${q.dish ? '' : 'disabled style="opacity:.5"'}>✅ 다 옮겼어요</button>`}</div>`;
     }
     const changed = q.prev ? (q.want > q.prev ? `➕ 접시에 다코야키를 더 놓았어요!` : `➖ 접시에서 다코야키를 덜어 냈어요!`) : '🍽️ 접시에 다코야키를 놓았어요!';
