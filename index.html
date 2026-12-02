@@ -255,7 +255,7 @@
         <div class="shrink-0">
             <div class="flex items-center justify-between border-b border-orange-100 pb-3">
                 <button onclick="go('main')" class="text-sm font-bold text-orange-600 hover:text-orange-800">← 메인</button>
-                <div class="text-center min-w-0 px-2"><span class="text-base font-extrabold text-orange-950">STEP 5. 일본에 한식 팝업 열기</span><p class="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">지역·손님·메뉴·배려를 정해 홍보지 한 장을 완성해요.</p></div>
+                <div class="text-center min-w-0 px-2"><span class="text-base font-extrabold text-orange-950">STEP 5. 일본에 한식 팝업 열기 기획하기</span><p class="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">지역·손님·메뉴·배려를 정해 홍보지 한 장을 완성해요.</p></div>
                 <span class="js-group-label text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-1 rounded-md"></span>
             </div>
             <div class="bg-orange-50 border border-orange-200 rounded-2xl p-3.5 mt-2 flex items-center justify-between">
@@ -478,11 +478,11 @@ const TARGETS = [
     { id: 'solo', jp: '一人ごはんの方', kr: '혼밥 손님' }, { id: 'fan', jp: '韓国好きの若者', kr: '한국을 좋아하는 젊은이' }
 ];
 const STEPS = [
-    { n: 1, screen: 'step1', title: '일본음식 도감 완성하기', q: '일본 사람들은 어떤 음식을, 왜 좋아할까?' },
-    { n: 2, screen: 'step2', title: '오늘의 추천 메뉴 입간판 만들기', q: '지나가던 손님의 발길을 멈추게 하려면?' },
+    { n: 1, screen: 'step1', title: '일본음식 도감 완성하기', q: '일본 사람들은 어떤 음식을 먹을까? 어떤 맛을 좋아할까?' },
+    { n: 2, screen: 'step2', title: '오늘의 추천 메뉴 입간판 만들기', q: '우리 조 추천 메뉴, 어떻게 소개하면 먹고 싶어질까?' },
     { n: 3, screen: 'step3', title: '주문 관련 회화 익히기', q: '일본 식당에서 직접 주문하고 계산할 수 있을까?' },
     { n: 4, screen: 'step4', title: '일본 식문화 사건 파일 풀기', q: '일본 사람은 왜 그렇게 행동할까?' },
-    { n: 5, screen: 'step5', title: '일본에 한식 팝업 열기', q: '어떤 한식으로 일본 사람의 마음을 사로잡을까?' }
+    { n: 5, screen: 'step5', title: '일본에 한식 팝업 열기 기획하기', q: '어떤 한식으로 일본 사람의 마음을 사로잡을까?' }
 ];
 
 /* =====================================================================
@@ -1017,7 +1017,7 @@ const GUIDE_NAME = 'おにぎりくん';
 const GUIDE_PIC = 'aihelp';                // images/aihelp.png 가 있으면 캐릭터 그림으로 교체됨
 /* 동그란 스티커 그림을 원형으로 꽉 차게 보여 준다 */
 function guideAvatar(size, emojiCls = 'text-xl') { return `<span class="${size} rounded-full overflow-hidden inline-flex items-center justify-center shrink-0 bg-green-200">${picHTML(GUIDE_PIC, '🍙', 'w-full h-full scale-[1.19]', emojiCls)}</span>`; }
-const STEP_NAMES = { step1: '1단계 일본음식 도감 완성하기', step2: '2단계 추천 메뉴 입간판', step3: '3단계 주문 회화', step4: '4단계 식문화 사건 파일', step5: '5단계 한식 팝업 열기' };
+const STEP_NAMES = { step1: '1단계 일본음식 도감 완성하기', step2: '2단계 추천 메뉴 입간판', step3: '3단계 주문 회화', step4: '4단계 식문화 사건 파일', step5: '5단계 한식 팝업 기획' };
 const GUIDE_CHIPS = {
     step1: ['이 음식은 어느 나라에서 시작됐을까요?', '어떤 재료가 들어갈까요?', '일본어 이름은 무슨 뜻이에요?'],
     step2: ['손님이 멈춰 서게 하는 한 줄은 어떻게 쓸까요?', '이 음식은 어떻게 먹으면 맛있을까요?', '일본어 숫자는 어떻게 읽나요?'],
