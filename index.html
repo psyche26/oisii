@@ -86,7 +86,7 @@
             <span class="block text-base sm:text-xl font-black text-orange-700">⭐ 우리의 5단계 그랜드 오픈 여정</span>
             <div id="stepList" class="space-y-2.5 mt-3"></div>
             <button type="button" onclick="go('practice')" class="mt-3 w-full flex items-center gap-3 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50 hover:bg-emerald-100 p-3 text-left">
-                <span class="text-2xl">🎧</span><span class="min-w-0"><span class="block text-sm sm:text-base font-black text-emerald-900">혼자 연습하기</span><span class="block text-[11px] sm:text-xs text-emerald-800"><b>연습 내용</b> · 개수 세기 · 백 단위·천 단위 숫자 읽기 · 엔화로 가격 말하기</span><span class="block text-[11px] sm:text-xs text-emerald-700 mt-0.5">언제, 어디서든지 혼자 연습할 수 있어요.<br>개인 누적 연습 기록을 확인할 수 있고, 선생님의 피드백을 받을 수 있어요.</span></span><span class="ml-auto text-emerald-700 font-black">→</span>
+                <span class="text-2xl">🎧</span><span class="min-w-0"><span class="block text-sm sm:text-base font-black text-emerald-900">혼자 연습하기</span><span class="block text-xs sm:text-sm text-emerald-800">개수·가격 말하기 연습 · 내 기록 보기</span></span><span class="ml-auto text-emerald-700 font-black">→</span>
             </button>
         </div>
 
@@ -1156,7 +1156,7 @@ function renderMain() {
             <span class="ml-auto text-xs ${pill} text-white px-2.5 py-1 rounded-full font-bold shrink-0">${locked ? '잠김' : esc(st.text)}</span>
         </div>`;
     }).join('');
-    if (DEV_MODE) $('stepList').innerHTML += `<div class="mt-2 border border-dashed border-gray-300 rounded-2xl p-2.5 text-center"><button onclick="fillTestData()" class="text-xs font-bold text-gray-600 underline">🧪 테스트용: 우리 조 메뉴 3개 + 다른 조 입간판 + 다른 조원 방명록 채우기</button><p class="text-[10px] text-gray-400 mt-0.5">(수업 전에는 이 버튼을 지울 예정이에요)</p></div>`;
+    if (DEV_MODE) $('stepList').innerHTML += `<div class="mt-2 border border-dashed border-gray-300 rounded-2xl p-2.5 text-center"><button onclick="fillTestData()" class="text-xs font-bold text-gray-600 underline">🧪 테스트용: 우리 조 메뉴 3개 + 다른 조 입간판 + 다른 조원 방명록 채우기</button></div>`;
 }
 
 /* =====================================================================
