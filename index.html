@@ -53,11 +53,11 @@
         <p class="text-sm sm:text-base font-black tracking-widest text-orange-700 mb-1">고등학교 2학년</p>
         <h1 class="text-xl sm:text-3xl font-black text-gray-800 leading-snug break-keep">일본에 한식 팝업 열기 프로젝트</h1>
         <img src="images/image000.png" alt="한식 팝업 스토어" class="w-72 sm:w-96 max-h-[36vh] object-contain my-2" onerror="this.style.display='none'">
-        <p class="text-sm text-gray-600 mb-5 px-4 break-keep">선생님께 받은 <b>조 코드</b>를 입력하면,<br>같은 코드를 입력한 친구들과 한 조가 돼요.</p>
+        <p class="text-sm text-gray-600 mb-5 px-4 break-keep">선생님께 받은 <b>조 번호</b>를 입력하고,<br>명단에서 <b>내 이름</b>을 눌러 주세요.<br><span class="text-xs text-gray-500">예) 1반 1조 → 101, 3반 2조 → 302</span></p>
         <div id="libWarn" class="hidden w-full max-w-[360px] mb-3 rounded-2xl border-2 border-red-300 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700 break-keep">⚠️ 인터넷 연결 도구를 불러오지 못해 <b>연습 모드</b>(이 기기에만 저장)로 열렸어요. 친구와 연결되지 않아요. 선생님께 알려 주세요.</div>
         <div id="loginOnline" class="hidden w-full max-w-[360px] space-y-3">
             <div id="olStep1" class="space-y-3">
-                <input id="olCode" type="text" maxlength="12" placeholder="조 번호 (예: 1)" class="w-full border-2 border-orange-200 rounded-2xl px-4 py-3 text-center text-xl font-black focus:outline-none focus:border-orange-500">
+                <input id="olCode" type="text" maxlength="12" inputmode="numeric" placeholder="조 번호 (예: 101)" class="w-full border-2 border-orange-200 rounded-2xl px-4 py-3 text-center text-xl font-black focus:outline-none focus:border-orange-500">
                 <button onclick="olFindGroup()" class="w-full py-3.5 rounded-2xl font-black text-base bg-orange-600 hover:bg-orange-700 text-white shadow-md">다음 ▶</button>
             </div>
             <div id="olStep2" class="hidden space-y-3">
@@ -866,7 +866,7 @@ const stageOf = screen => ROLE_STAGES.includes(screen) ? screen : null;
 const rolesOf = stage => ROLE_KEYS.filter(r => myGroup().roles[stage][r] === state.user.name);   // 한 사람이 여러 역할을 맡을 수 있음
 const myRoles = () => { const st = stageOf(ui.screen); return st ? rolesOf(st) : []; };   // 지금 화면(단계)에서의 내 역할들
 const hasRole = r => myRoles().includes(r);
-const groupLabel = n => /^x\d+$/.test(String(n)) ? `예시 ${String(n).slice(1)}조` : /^\d{1,2}$/.test(String(n)) ? `${n}조` : `조 ${n}`;
+const groupLabel = n => { const t = String(n); if (/^x\d+$/.test(t)) return `예시 ${t.slice(1)}조`; if (/^\d{3,4}$/.test(t)) return `${parseInt(t.slice(0, -2), 10)}반 ${parseInt(t.slice(-2), 10)}조`; if (/^\d{1,2}$/.test(t)) return `${t}조`; return `조 ${t}`; };   // 101 → 1반 1조, 1101 → 11반 1조
 const votesOf = name => ((myGroup().votes ||= {})[name] ||= []);   // 조원 한 사람의 투표 목록 (같은 조 기기끼리 동기화됨)
 const myVotes = () => votesOf(state.user.name);
 
