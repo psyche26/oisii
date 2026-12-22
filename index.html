@@ -330,11 +330,11 @@
 
         <!-- 일본 현지 반응 (HiNative 를 칸 안에 띄움) -->
         <div data-panelgroup="step5" data-panel="anke" class="hidden flex-1 flex flex-col my-3 gap-2 min-h-0">
-            <div id="ankeEmpty" class="rounded-2xl border-2 border-dashed border-orange-200 bg-orange-50 p-6 text-center text-sm text-orange-900 space-y-1"><p class="text-2xl">🌏</p><p class="font-black">일본 현지 반응은 준비 중이에요</p><p class="text-xs text-orange-800">홍보지를 보낸 뒤, 선생님이 받은 반응을 여기에서 보여 줄 거예요.</p></div>
-            <iframe id="ankeFrame" title="일본 현지 반응 (HiNative)" class="w-full flex-1 min-h-[60vh] rounded-2xl border-2 border-orange-200 bg-white" referrerpolicy="no-referrer-when-downgrade"></iframe>
-            <div class="flex items-center gap-2">
-                <p class="flex-1 text-[11px] text-gray-500 break-keep">선생님이 HiNative에 우리 홍보지를 올려 일본 사람들의 반응을 받아요. 화면이 비어 있거나 '연결을 거부했습니다'가 보이면 오른쪽 버튼으로 새 창에서 열어요.</p>
-                <button type="button" onclick="openAnke()" class="shrink-0 px-3 py-2 rounded-xl bg-orange-600 text-white text-xs font-black">새 창으로 열기 ↗</button>
+            <div class="flex-1 flex flex-col items-center justify-center rounded-2xl border-2 border-orange-200 bg-orange-50 p-6 text-center space-y-3">
+                <p class="text-4xl">🌏</p>
+                <p class="font-black text-orange-900">일본 사람들은 우리 홍보지를 어떻게 볼까요?</p>
+                <p class="text-xs sm:text-sm text-orange-800 break-keep">선생님이 일본어 질문 앱 <b>HiNative</b>에 우리 홍보지를 올려 일본 원어민의 반응을 받아요.<br>아래 버튼을 누르면 HiNative가 새 창으로 열려요.</p>
+                <button type="button" onclick="openAnke()" class="px-6 py-3 rounded-2xl bg-orange-600 text-white text-sm font-black shadow">HiNative 새 창으로 열기 ↗</button>
             </div>
         </div>
 
@@ -424,12 +424,12 @@
     <div id="certificateModal" class="hidden absolute inset-0 bg-black/80 flex items-center justify-center p-4 z-50">
         <div class="bg-amber-50 w-full max-w-[500px] rounded-3xl p-6 sm:p-8 shadow-2xl border-8 border-amber-600 flex flex-col text-center relative overflow-y-auto max-h-[95%]">
             <button onclick="closeCertificate()" class="absolute top-4 right-5 text-amber-900 font-black text-lg z-10">✕</button>
-            <span class="text-xs font-black bg-orange-600 text-white px-3 py-1 rounded-full mx-auto uppercase tracking-widest mb-2">OISII PROJECT OFFICIAL CERTIFICATE</span>
+            <span class="text-xs font-black bg-orange-600 text-white px-3 py-1 rounded-full mx-auto tracking-widest mb-2">OISII 프로젝트 미션 완료 인증서</span>
             <h2 class="text-xl sm:text-2xl font-black text-orange-950">🌟 팝업 스토어 그랜드 오픈 인증서 🌟</h2>
             <p class="text-xs text-amber-800 mt-1">일본 현지 진출 기획서를 완성하였음을 증명합니다!</p>
             <div id="certBody" class="bg-white border-2 border-amber-400 rounded-2xl p-4 my-4 text-left space-y-2 shadow-inner"></div>
             <div class="bg-orange-100 rounded-2xl p-3 mb-4">
-                <p class="text-xs font-extrabold text-orange-900">"고등학교 2학년 일본어 수업 미션 클리어! 훌륭한 문화 브릿지였습니다! 👏"</p>
+                <p class="text-xs font-extrabold text-orange-900">"일본어 수업 미션 클리어! 훌륭한 문화 브릿지였습니다! 👏"</p>
             </div>
             <button onclick="closeCertificate()" class="w-full py-3.5 bg-orange-600 hover:bg-orange-700 text-white font-black rounded-2xl text-sm shadow">축하합니다! 메인 화면으로 돌아가기 🏮</button>
         </div>
@@ -1120,7 +1120,7 @@ function setTab(group, tab) {
     if (group === 'dogam') { ui.dogamFilter = tab; renderDogam(); }
     if (group === 'step2') renderSign();
     if (group === 'step4') { demoCases(); renderCases(); }
-    if (group === 'step5') { renderPlan(); if (tab === 'gallery') renderGallery(); if (tab === 'anke') { const f = $('ankeFrame'); $('ankeEmpty').classList.toggle('hidden', !!ANKE_URL); f.classList.toggle('hidden', !ANKE_URL); f.nextElementSibling.classList.toggle('hidden', !ANKE_URL); if (ANKE_URL && !f.src) f.src = ANKE_URL; } }
+    if (group === 'step5') { renderPlan(); if (tab === 'gallery') renderGallery();  }
 }
 
 /* =====================================================================
@@ -2842,7 +2842,7 @@ function openCertificate() {
         <p class="text-xs font-bold text-gray-800">📌 모둠: <span class="text-orange-600 font-black">${groupLabel(state.user.group)}</span></p>
         <p class="text-xs font-bold text-gray-800">👥 참여 조원: <span class="text-orange-600 font-black">${crew}</span></p>
         <p class="text-xs font-bold text-gray-800">🗼 출점 지역: <span class="text-orange-600 font-black jp-font">${esc((areaOf(g.plan.city) || {}).jp || '')}</span></p>
-        <p class="text-xs font-bold text-gray-800">🍱 진출 메뉴: <span class="jp-font text-orange-600 font-black">${esc(g.plan.menuJp || g.plan.menuKr)} (${priceText(g.plan.price)})</span></p>`;
+        <p class="text-xs font-bold text-gray-800">🍱 진출 메뉴: <span class="jp-font text-orange-600 font-black">${esc(g.plan.menuJp || g.plan.menuKr || '-')}${Number(g.plan.price) ? ` (${priceText(g.plan.price)})` : ''}</span></p>`;
     $('certificateModal').classList.remove('hidden');
 }
 function closeCertificate() { closeModal('certificateModal'); go('main'); }
