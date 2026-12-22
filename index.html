@@ -328,11 +328,12 @@
             <div id="flyerNotes"></div>
         </div>
 
-        <!-- 일본 현지 반응 (anke.jp 를 칸 안에 띄움) -->
+        <!-- 일본 현지 반응 (HiNative 를 칸 안에 띄움) -->
         <div data-panelgroup="step5" data-panel="anke" class="hidden flex-1 flex flex-col my-3 gap-2 min-h-0">
-            <iframe id="ankeFrame" title="일본 현지 반응 (anke.jp)" class="w-full flex-1 min-h-[60vh] rounded-2xl border-2 border-orange-200 bg-white" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <div id="ankeEmpty" class="rounded-2xl border-2 border-dashed border-orange-200 bg-orange-50 p-6 text-center text-sm text-orange-900 space-y-1"><p class="text-2xl">🌏</p><p class="font-black">일본 현지 반응은 준비 중이에요</p><p class="text-xs text-orange-800">홍보지를 보낸 뒤, 선생님이 받은 반응을 여기에서 보여 줄 거예요.</p></div>
+            <iframe id="ankeFrame" title="일본 현지 반응 (HiNative)" class="w-full flex-1 min-h-[60vh] rounded-2xl border-2 border-orange-200 bg-white" referrerpolicy="no-referrer-when-downgrade"></iframe>
             <div class="flex items-center gap-2">
-                <p class="flex-1 text-[11px] text-gray-500 break-keep">화면이 비어 있거나 '연결을 거부했습니다'가 보이면 오른쪽 버튼으로 새 창에서 열어요.</p>
+                <p class="flex-1 text-[11px] text-gray-500 break-keep">선생님이 HiNative에 우리 홍보지를 올려 일본 사람들의 반응을 받아요. 화면이 비어 있거나 '연결을 거부했습니다'가 보이면 오른쪽 버튼으로 새 창에서 열어요.</p>
                 <button type="button" onclick="openAnke()" class="shrink-0 px-3 py-2 rounded-xl bg-orange-600 text-white text-xs font-black">새 창으로 열기 ↗</button>
             </div>
         </div>
@@ -497,7 +498,7 @@ const FLYER_THEMES = {   // 5단계 홍보지 전용: 한식 팝업의 컨셉 �
 };
 const themeBg = (k, th) => `background:url('images/bg_${k}.png') center/cover no-repeat, url('images/bg_${k}.jpg') center/cover no-repeat, ${th.bg};border-color:${th.border}`;
 
-const ANKE_URL = 'https://anke.jp/';   // 현지반응(ANKE) 주소를 여기에 넣으면 5단계 [전체 보기] 탭의 "현지 반응 보러 가기" 버튼이 연결됩니다
+const ANKE_URL = 'https://hinative.com/';   // 일본 현지 반응: HiNative(선생님 계정으로 질문을 올림). 바꾸려면 이 주소만 고치면 된다.
 /* 5단계 선택지: 선생님이 여기만 고치면 됩니다 (홍보지에는 일본어 표기가 나갑니다) */
 const AREAS = [   // 지역 10곳 — 고르면 아래에 한 줄 설명이 떠서, 이유를 쓰기 전에 더 찾아보는 출발점이 된다
     { id: 'shibuya', jp: '東京 渋谷', kr: '도쿄 시부야', desc: '젊은이와 학생이 많이 모이는 유행의 거리' },
@@ -1119,7 +1120,7 @@ function setTab(group, tab) {
     if (group === 'dogam') { ui.dogamFilter = tab; renderDogam(); }
     if (group === 'step2') renderSign();
     if (group === 'step4') { demoCases(); renderCases(); }
-    if (group === 'step5') { renderPlan(); if (tab === 'gallery') renderGallery(); if (tab === 'anke') { const f = $('ankeFrame'); if (f && !f.src) f.src = ANKE_URL; } }
+    if (group === 'step5') { renderPlan(); if (tab === 'gallery') renderGallery(); if (tab === 'anke') { const f = $('ankeFrame'); $('ankeEmpty').classList.toggle('hidden', !!ANKE_URL); f.classList.toggle('hidden', !ANKE_URL); f.nextElementSibling.classList.toggle('hidden', !ANKE_URL); if (ANKE_URL && !f.src) f.src = ANKE_URL; } }
 }
 
 /* =====================================================================
@@ -2833,7 +2834,8 @@ function closeModal(id) { $(id).classList.add('hidden'); }
  * ===================================================================== */
 function openCertificate() {
     const missing = planMissing();
-    if (missing.length) { toast(`아직 비어 있는 칸이 있어요: ${missing.join(', ')}`); return; }
+    if (missing.length && !DEV_MODE) { toast(`아직 비어 있는 칸이 있어요: ${missing.join(', ')}`); return; }
+    if (missing.length) toast(`[테스트] 빈 칸이 있지만 인증서를 미리 보여 줘요: ${missing.join(', ')}`);
     const g = myGroup();
     const crew = g.members.map(esc).join(' · ') || '-';
     $('certBody').innerHTML = `
