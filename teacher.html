@@ -25,13 +25,14 @@
     <label class="text-xs font-bold">반(cohort)</label>
     <input id="cohort" value="main" class="border rounded-lg px-2 py-1 text-sm w-24" onchange="refreshAll()">
     <button data-t="prog" class="tab">진행 현황</button><button data-t="speak" class="tab">3단계 발화 기록</button>
-    <button data-t="practice" class="tab">혼자 연습 기록</button><button data-t="roster" class="tab">명단 관리</button><button data-t="export" class="tab">내보내기</button>
+    <button data-t="practice" class="tab">혼자 연습 기록</button><button data-t="flyers" class="tab">완성 홍보지</button><button data-t="roster" class="tab">명단 관리</button><button data-t="export" class="tab">내보내기</button>
     <button onclick="refreshAll()" class="ml-auto text-xs underline">🔄 새로고침</button>
     <button onclick="doLogout()" class="text-xs underline text-gray-500">로그아웃</button>
   </div>
   <div id="v-prog" class="view bg-white rounded-2xl p-3 shadow overflow-x-auto"></div>
   <div id="v-speak" class="view hidden bg-white rounded-2xl p-3 shadow overflow-x-auto"></div>
   <div id="v-practice" class="view hidden bg-white rounded-2xl p-3 shadow overflow-x-auto"></div>
+  <div id="v-flyers" class="view hidden bg-white rounded-2xl p-3 shadow"></div>
   <div id="v-roster" class="view hidden bg-white rounded-2xl p-4 shadow space-y-2">
     <p class="text-sm font-bold">명단 붙여넣기 (한 줄에 한 명: <code>조번호,이름,학번(선택),PIN(선택)</code>) — 조번호는 반+조 (1반 1조=101, 3반 2조=302) · 엑셀에서 복사해 붙여도 됩니다</p>
     <textarea id="rosterTxt" rows="8" class="w-full border rounded-xl p-2 text-sm font-mono" placeholder="101,김가,20101&#10;101,이나,20102&#10;102,박다,20103"></textarea>
@@ -73,7 +74,7 @@ function show(){document.querySelectorAll('.view').forEach(v=>v.classList.add('h
 async function refreshAll(){
   const c=coh();
   [{data:G},{data:M},{data:R}]=await Promise.all([sb.from('groups').select('code,data,version,updated_at').eq('cohort',c),sb.from('members').select('name,group_code,last_seen').eq('cohort',c),sb.from('roster').select('*').eq('cohort',c).order('group_code').order('name')]).then(a=>a.map(x=>({data:x.data||[]})));
-  show(); renderProg(); renderSpeak(); renderRoster(); renderPractice();
+  show(); renderProg(); renderSpeak(); renderRoster(); renderPractice(); renderFlyers();
 }
 const ago=t=>{if(!t)return'-';const s=(Date.now()-new Date(t))/1000;return s<90?'방금':s<3600?Math.round(s/60)+'분 전':s<86400?Math.round(s/3600)+'시간 전':Math.round(s/86400)+'일 전';};
 const sortG=a=>[...a].sort((x,y)=>String(x.code).localeCompare(String(y.code),undefined,{numeric:true}));
@@ -113,6 +114,23 @@ function renderSpeak(){
   const rows=speakRows(); const by={};
   rows.forEach(r=>{const k=r.group+'|'+r.by;(by[k]??={group:r.group,by:r.by,n:0,auto:0,sum:0,tries:0,free:0});const o=by[k];o.n++;o.free+=r.no_hint==='Y'?1:0;o.auto+=r.via==='auto'?1:0;o.sum+=r.best;o.tries+=r.tries;});
   $('v-speak').innerHTML=`<table class="w-full"><tr><th>조</th><th>학생</th><th>발화한 문장 수</th><th>자동 인식 통과</th><th>힌트 없이 성공</th><th>평균 최고 점수</th><th>평균 시도</th></tr>${Object.values(by).map(o=>`<tr><td>${esc(o.group)}조</td><td>${esc(o.by)}</td><td>${o.n}</td><td>${o.auto} (${Math.round(o.auto/o.n*100)}%)</td><td>${o.free} (${Math.round(o.free/o.n*100)}%)</td><td>${(o.sum/o.n).toFixed(2)}</td><td>${(o.tries/o.n).toFixed(1)}</td></tr>`).join('')||'<tr><td colspan=7>아직 기록이 없어요.</td></tr>'}</table>`;
+}
+async function renderFlyers(){   // 학생들이 올린 완성 홍보지 (Storage 'flyers' 통: 반/조번호/시각.jpg)
+  const c=coh(), st=sb.storage.from('flyers');
+  const {data:dirs,error}=await st.list(c,{limit:1000});
+  if(error){$('v-flyers').innerHTML=`<p class="text-xs text-red-600">불러오지 못했어요: ${esc(error.message)} (Storage 'flyers' 설정이 필요해요)</p>`;return;}
+  const codes=(dirs||[]).map(d=>d.name).filter(n=>n&&!n.includes('.')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  if(!codes.length){$('v-flyers').innerHTML='<p class="text-sm text-gray-500">아직 올라온 홍보지가 없어요.</p>';return;}
+  let html='';
+  for(const code of codes){
+    const {data:fs}=await st.list(`${c}/${code}`,{sortBy:{column:'name',order:'desc'}});
+    const files=(fs||[]).filter(f=>/\.(jpe?g|png)$/i.test(f.name)); if(!files.length) continue;
+    const {data:us}=await st.createSignedUrls(files.map(f=>`${c}/${code}/${f.name}`),3600);
+    html+=`<div class="mb-4"><p class="font-black text-sm mb-1">${esc(code)}조 <span class="text-xs text-gray-500">(${files.length}장)</span></p><div class="flex flex-wrap gap-2">`+
+      files.map((f,i)=>{const u=us&&us[i]&&us[i].signedUrl,t=new Date(Number(f.name.split('.')[0])||f.created_at);
+        return u?`<a href="${esc(u)}" target="_blank" rel="noopener" class="block w-40"><img src="${esc(u)}" class="w-40 h-40 object-cover rounded-xl border"><span class="text-[11px] text-gray-600">${i===0?'⭐ 최신 · ':''}${t.toLocaleString('ko-KR')}</span></a>`:'';}).join('')+'</div></div>';
+  }
+  $('v-flyers').innerHTML=html+'<p class="text-[11px] text-gray-500">사진을 누르면 크게 열려요. 크게 연 화면에서 오른쪽 클릭 → 이미지 저장으로 내려받을 수 있어요.</p>';
 }
 async function renderRoster(){
   $('rosterList').innerHTML=`<p class="font-bold mt-2">현재 명단 ${R.length}명</p><table class="w-full"><tr><th>조</th><th>이름</th><th>학번</th><th>PIN</th></tr>${R.map(r=>`<tr><td>${esc(r.group_code)}</td><td>${esc(r.name)}</td><td>${esc(r.student_no||'')}</td><td>${r.pin?'있음':''}</td></tr>`).join('')}</table>`;
