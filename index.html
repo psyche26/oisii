@@ -2549,17 +2549,18 @@ function fillPlanSelects() {
 function flyerHTML(g) {
     const p = g.plan, key = THEMES[p.theme] ? p.theme : 'pocha', T = THEMES[key];
     const ph = t => `<span class="text-white/50 border-b border-dashed border-white/40 text-xs">${t}</span>`;
+    const phw = t => `<span class="text-gray-400 border-b border-dashed border-gray-300 text-xs">${t}</span>`;   // 흰 메뉴 상자 안에서 보이는 자리 표시
     const area = areaOf(p.city), tg = targetOf(p.target), price = priceText(p.price);
     return `<div class="rounded-3xl p-5 text-center text-white border-4 shadow-xl" style="background:${T.bg};border-color:${T.border}">
         <p class="text-[10px] font-bold tracking-widest text-amber-200 jp-font">韓国ポップアップストア</p>
         <p class="jp-font text-xs font-bold text-amber-100 mt-1">${area ? esc(area.jp) : ph('出店エリア')} ・ ${tg ? esc(tg.jp) + 'におすすめ' : ph('おすすめの方')}</p>
         <h2 class="jp-font text-xl font-black text-amber-100 mt-3 leading-snug">${p.promo ? esc(p.promo) : ph('キャッチコピー')}</h2>
         <div class="bg-white/95 text-gray-900 rounded-2xl p-3 mt-4">
-            <p class="jp-font text-lg font-black">${p.menuJp ? esc(p.menuJp) : (p.menuKr ? esc(p.menuKr) : ph('メニュー名'))}</p>
+            <p class="jp-font text-lg font-black">${p.menuJp ? esc(p.menuJp) : (p.menuKr ? esc(p.menuKr) : phw('メニュー名'))}</p>
             <p class="text-xs text-gray-500 font-bold">${p.menuJp && p.menuKr ? esc(p.menuKr) : ''}</p>
-            <p class="jp-font text-2xl font-black text-red-600 mt-1">${price || ph('ねだん')}</p>
+            <p class="jp-font text-2xl font-black text-red-600 mt-1">${price || phw('ねだん')}</p>
         </div>
-        <p class="text-[10px] font-bold text-white/70 mt-3 jp-font">${esc(groupLabel(g.code))}</p></div>`;
+        <p class="text-[10px] font-bold text-white/70 mt-3">${esc(String(g.code))}조</p></div>`;
 }
 function planNotesHTML(g) {
     const p = g.plan, none = '<span class="text-gray-400">미입력</span>', a = areaOf(p.city), t = targetOf(p.target);
