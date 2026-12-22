@@ -1925,23 +1925,57 @@ function relayMembers(g) {
     const names = [...new Set([...g.members, ...(state.user && state.user.group === g.code ? [state.user.name] : [])])];
     return names.length ? names : ['나'];
 }
+/* ---- 1인 1기기 릴레이: 내 차례에만 내 화면에서 조작, 결석생 제외, 끊긴 조원 대신하기 ---- */
+const relayMe = () => (state.user && state.user.name) || '';
+const relayCanAct = l => !ONLINE || !l || l.by === relayMe();                    // 한 기기 모드는 누구나
+const relaySolo = () => !ONLINE || DEV_MODE || !ui.pres || (ui.pres.n || 1) <= 1;   // 혼자 접속했거나 테스트 중
+function relayTurnAge(rl) {                    // 이 기기에서 지금 차례를 처음 본 뒤 지난 시간(초) — 기기마다 시계가 달라도 안전
+    const key = rl.round + ':' + rl.cursor;
+    if (!ui.turnSeen || ui.turnSeen.key !== key) ui.turnSeen = { key, t: Date.now() };
+    return (Date.now() - ui.turnSeen.t) / 1000;
+}
+const TAKEOVER_SEC = 30;
+function relayTakeoverHTML(rl, l) {
+    const age = relayTurnAge(rl);
+    if (age < TAKEOVER_SEC) { clearTimeout(ui.turnTimer); ui.turnTimer = setTimeout(() => { if (ui.screen === 'step3') renderRelay(); }, (TAKEOVER_SEC - age) * 1000 + 200); return ''; }
+    return `<button type="button" onclick="takeOverTurn()" class="w-full text-[11px] font-bold text-gray-500 underline pt-1">${esc(l.by)} 님 기기가 꺼졌거나 연결이 끊겼나요? 내가 이번 차례 대신하기</button>`;
+}
+function takeOverTurn() {
+    const rl = myGroup().relay, l = rl.lines[rl.cursor], me = relayMe();
+    if (!l || !l.student || l.by === me || (rl.phase !== 'choose' && rl.phase !== 'speak')) return;
+    if (!confirm(`${l.by} 님 기기가 꺼졌거나 연결이 끊겼나요?\n이번 차례를 내가 대신할까요? (기록은 내 이름으로 남아요)`)) return;
+    logEvent('takeover', { r: rl.round, i: rl.cursor, from: l.by }, 'step3');
+    l.subFor = l.subFor || l.by; l.by = me;
+    if (rl.phase === 'speak') rl.fb = { tries: 0, best: 0, passed: false };
+    ui.free = null; ui.recMsg = ''; save(); renderRelay();
+}
+function relayWaitHTML(rl, l) {
+    const who = l.who === 'customer' ? '손님' : '점원';
+    return `<div class="bg-white border-2 border-dashed border-orange-300 rounded-3xl p-4 text-center space-y-1">
+        <p class="text-sm font-black text-orange-950">🎯 ${esc(l.by)} 님 차례예요</p>
+        <p class="text-xs text-gray-600">${who}이 할 말을 ${esc(l.by)} 님이 고르고 말하는 중이에요. 함께 들어 주세요 👂</p>${relayTakeoverHTML(rl, l)}</div>`;
+}
 function relayAdvance(rl) {                  // 컴퓨터가 말하는 대사는 자동으로 넘기고, 학생 차례에서 멈춘다
     const N = rl.lines.length;
     while (rl.cursor < N && !rl.lines[rl.cursor].student) rl.cursor++;
     if (rl.cursor >= N) { rl.phase = 'end'; rl.rounds[rl.round - 1] = true; }
 }
-function startRound(r) {
-    const g = myGroup(), rl = g.relay;
-    if (r === 2 && !rl.rounds[0]) return;
+async function startRound(r) {
+    if (r === 2 && !myGroup().relay.rounds[0]) return;
+    if (ui.roundBusy) return; ui.roundBusy = true;
+    try { await fetchPresence(); } catch (e) { } finally { ui.roundBusy = false; }
+    const g = myGroup(), rl = g.relay;                                 // 기다리는 동안 다른 조원이 먼저 시작했을 수 있어 다시 읽는다
+    if (rl.round === r && ['announce', 'choose', 'speak'].includes(rl.phase)) { renderRelay(); return; }
     const turns = n => r === 2 ? (rl.lines || []).filter(l => l.student && l.by === n).length : 0;   // 1판에서 적게 말한 조원이 2판에서 먼저
-    const names = shuffle(relayMembers(g)).sort((x, y) => turns(x) - turns(y)), order = [0, 1, 2, 3, 4].map(i => names[i % names.length]);   // 1판 4번, 2판 5번
+    const all = relayMembers(g), here = ONLINE && ui.pres && ui.pres.names ? all.filter(n => ui.pres.names.includes(n) || n === relayMe()) : all;   // 지금 접속한 조원만 순서에 넣는다(결석생 제외)
+    const names = shuffle(here.length ? here : all).sort((x, y) => turns(x) - turns(y)), order = [0, 1, 2, 3, 4].map(i => names[i % names.length]);   // 1판 4번, 2판 5번
     rl.round = r; rl.order = order; rl.card = newCard(r); rl.lines = buildRelayLines(rl.card, r, order);
     rl.cursor = 0; rl.phase = 'announce'; rl.msg = ''; rl.hint = false; ui.free = null; rl.rounds[r - 1] = false;
     save(); renderRelay();
 }
 function beginTalk() { const rl = myGroup().relay; if (rl.phase !== 'announce') return; rl.phase = 'choose'; relayAdvance(rl); save(); renderRelay(); }
 function answerRelay(oi) {
-    const rl = myGroup().relay; if (rl.phase !== 'choose') return;
+    const rl = myGroup().relay; if (rl.phase !== 'choose' || !relayCanAct(rl.lines[rl.cursor])) return;
     const o = rl.lines[rl.cursor].opts[oi]; if (!o) return;
     if (o.ok) { rl.phase = 'speak'; rl.msg = ''; rl.fb = { tries: 0, best: 0, passed: false }; ui.recMsg = ''; ui.free = null; logEvent('speak_try', { mode: 'hint', i: rl.cursor, pick: 'correct' }, 'step3'); }
     else { rl.msg = '⚠️ ' + o.why; sfx('no'); logEvent('speak_try', { mode: 'hint', i: rl.cursor, pick: 'wrong', t: o.t }, 'step3'); }
@@ -2153,6 +2187,7 @@ function jaTip(chunk, l) {
 function stopListen() { if (ui.rec) { try { ui.rec.abort(); } catch (e) { } } ui.rec = null; ui.recState = 'idle'; }
 function toggleListen() {
     const rl = myGroup().relay; if (rl.phase !== 'speak' && rl.phase !== 'choose') return;
+    if (!relayCanAct(rl.lines[rl.cursor])) return;
     if (ui.rec) { try { ui.rec.stop(); } catch (e) { } return; }
     try { speechSynthesis.cancel(); } catch (e) { }   // 컴퓨터 목소리가 마이크에 섞이지 않게
     if (!JA_SR) { toast('이 기기는 음성 인식을 지원하지 않아요. 조원 확인으로 진행해요.'); return; }
@@ -2206,9 +2241,16 @@ function relayFree(l, alts) {
         : kind === 'near' ? (keyMiss ? '👍 거의 맞았어요! 사람 수·개수·금액을 상황카드에서 다시 확인하고 말해 봐요.' : '👍 거의 맞았어요! 조금 더 또렷하게, 문장 끝까지 말해 봐요.')
         : '🤔 잘 알아듣지 못했어요. 천천히 다시 말하거나 💡 힌트를 보세요.';
 }
-function showHint() { const rl = myGroup().relay; if (rl.phase !== 'choose') return; rl.hint = true; save(); logEvent('hint', { i: rl.cursor }, 'step3'); renderRelay(); }
+function showHint() { const rl = myGroup().relay; if (rl.phase !== 'choose' || !relayCanAct(rl.lines[rl.cursor])) return; rl.hint = true; save(); logEvent('hint', { i: rl.cursor }, 'step3'); renderRelay(); }
 function relaySpeakHTML(rl, l, who) {
     const fb = rl.fb || { tries: 0 }, listening = ui.recState === 'listening', passed = !!fb.passed, tried = fb.tries > 0;
+    if (!relayCanAct(l)) {                     // 내 차례가 아닌 조원: 듣고 확인해 주는 역할
+        return `<div class="bg-emerald-50 border-2 border-dashed border-emerald-400 rounded-3xl p-4 space-y-3"><p class="text-sm font-black text-emerald-700 text-center">🗣️ ${esc(l.by)} 님이 말하는 중이에요. 잘 들어 보세요 👂</p>
+            <div class="bg-white rounded-2xl border border-emerald-200 p-3 text-center"><p class="jp-font text-base font-black text-gray-900 leading-snug">${jaTargetHTML(l.jp, null)}</p><p class="text-[11px] text-gray-500 mt-1">${esc(l.kr)}</p></div>
+            ${tried ? `<p class="text-xs text-center font-bold ${passed ? 'text-emerald-700' : 'text-amber-700'}">${passed ? '🎉 앱이 잘 알아들었어요!' : `🎤 ${fb.tries}번 말해 봤어요`}</p>` : ''}
+            ${passed ? '' : `<button onclick="confirmSpoken()" class="w-full py-2.5 rounded-2xl ${!JA_SR || fb.tries >= 2 ? 'bg-emerald-600 text-white font-black text-sm' : 'bg-white border border-emerald-300 text-emerald-700 font-bold text-xs'}">${esc(l.by)} 님 말을 듣고 확인했어요 OK 👍 → 다음</button>`}
+            ${relayTakeoverHTML(rl, l)}</div>`;
+    }
     let h = `<div class="bg-emerald-50 border-2 border-emerald-400 rounded-3xl p-4 space-y-3"><p class="text-sm font-black text-emerald-700 text-center">${fb.free ? `🌟 힌트 없이 말로 대답 성공! ${esc(l.by)} 님 최고예요` : `🎉 정답! ${esc(l.by)} 님, 이 말을 소리 내어 말해 보세요 🗣️`}</p>
         <div class="bg-white rounded-2xl border border-emerald-200 p-3 text-center"><p class="jp-font text-base font-black text-gray-900 leading-snug">${tried && fb.target ? jaTargetHTML(fb.target, fb.ok) : jaTargetHTML(l.jp, null)} <button type="button" onclick="speakJa(${esc(JSON.stringify(l.jp))})" class="ml-1 text-sm">🔊</button></p><p class="text-[11px] text-gray-500 mt-1">${esc(l.kr)}</p></div>`;
     if (tried) {
@@ -2225,7 +2267,9 @@ function relaySpeakHTML(rl, l, who) {
            <button type="button" onclick="toggleListen()" class="w-full py-2 rounded-xl bg-white border border-emerald-300 text-emerald-700 font-bold text-xs">🎤 한 번 더 말해 보기</button>`
         : `<button type="button" onclick="toggleListen()" class="w-full py-3.5 rounded-2xl font-black text-sm shadow ${listening ? 'bg-red-600 text-white animate-pulse' : 'bg-emerald-700 text-white'}">${listening ? '🔴 듣는 중… 말하고 나서 눌러도 멈춰요' : tried ? '🎤 다시 말하기' : '🎤 눌러서 말해 보기'}</button>`;
     else h += '<p class="text-xs text-gray-600 text-center leading-relaxed">이 기기는 음성 인식을 지원하지 않아요. 소리 내어 말하고 조원이 듣고 확인해 주세요.</p>';
-    if (!(JA_SR && passed)) h += `<button onclick="confirmSpoken()" class="w-full py-2.5 rounded-2xl ${!JA_SR || fb.tries >= 2 ? 'bg-emerald-600 text-white font-black text-sm' : 'bg-white border border-emerald-300 text-emerald-700 font-bold text-xs'}">${esc(who)} 님이 듣고 확인했어요 OK 👍 → 다음</button>`;
+    if (!(JA_SR && passed)) h += relaySolo()
+        ? `<button onclick="confirmSpoken()" class="w-full py-2.5 rounded-2xl ${!JA_SR || fb.tries >= 2 ? 'bg-emerald-600 text-white font-black text-sm' : 'bg-white border border-emerald-300 text-emerald-700 font-bold text-xs'}">${esc(who)} 님이 듣고 확인했어요 OK 👍 → 다음</button>`
+        : `<p class="text-[11px] text-gray-500 text-center">앱이 잘 못 알아들으면, 조원이 듣고 자기 화면에서 'OK' 를 눌러 줄 거예요.</p>`;
     return h + '</div>';
 }
 function relayCardHTML(card) {
@@ -2275,7 +2319,7 @@ function renderRelay() {
         if (rl.phase === 'announce') {
             html += `<div class="bg-white border-2 border-orange-400 rounded-3xl p-4 text-center space-y-2"><p class="text-sm font-black text-orange-950">🎉 이번 판 순서를 발표해요!</p>
                 ${rl.lines.filter(l => l.student).map((l, i) => `<p class="text-sm font-bold">${i + 1}번째 · <span class="text-orange-600 font-black">${esc(l.by)}</span> <span class="text-xs text-gray-500">(${l.who === 'customer' ? '손님' : '점원'} ${l.no}번째 대사)</span></p>`).join('')}
-                <button onclick="beginTalk()" class="mt-1 w-full py-3 rounded-2xl bg-orange-600 text-white font-black text-sm">▶ 대화 시작</button></div>`;
+                <button onclick="beginTalk()" class="mt-1 w-full py-3 rounded-2xl bg-orange-600 text-white font-black text-sm">▶ 대화 시작</button><p class="text-[11px] text-gray-500">한 사람만 누르면 조 전체 화면이 함께 시작돼요.</p></div>`;
         } else {
             if (rl.round === 2 && rl.cursor === 0 && rl.phase === 'choose') html += '<p class="text-center text-xs font-bold text-gray-500">🚪 손님이 가게에 들어왔어요. 점원이 되어 맞이해 봐요!</p>';
             const mealIdx = rl.lines.findIndex(x => x.scene === 'meal'), mealKey = `${rl.round}:${(rl.card && rl.card.A) || ''}:${(rl.card && rl.card.B) || ''}`;
@@ -2288,6 +2332,7 @@ function renderRelay() {
             if (rl.phase === 'choose' && Date.now() < (ui.eatingUntil || 0)) {
                 html += '<div class="bg-white border-2 border-dashed border-amber-300 rounded-3xl p-4 text-center text-sm font-black text-amber-800">🍽️ 식사 중… 잠시 후 계산대로 가요</div>';
             } else if (rl.phase === 'choose') {
+                if (!relayCanAct(l)) html += relayWaitHTML(rl, l); else {
                 const me = state.user.name === l.by, f = (ui.free && ui.free.key === rl.round + ':' + rl.cursor) ? ui.free : {}, listening = ui.recState === 'listening', showOpts = rl.hint || !JA_SR;
                 const who = l.who === 'customer' ? '손님' : '점원';
                 html += `<div class="bg-white border-2 border-orange-400 rounded-3xl p-4 shadow-md space-y-2"><p class="text-xs sm:text-sm font-black text-orange-950">🎯 ${esc(l.by)} 님 차례 ${me ? '(나!)' : '(화면을 넘겨 주세요)'} — ${who}이 할 말을 ${JA_SR ? '<u>일본어로 말해</u> 보세요' : '골라요'}</p>
@@ -2298,6 +2343,7 @@ function renderRelay() {
                         ? `<p class="text-[11px] font-bold text-gray-500 pt-1">${JA_SR ? '💡 힌트: 보기 중에서 알맞은 말을 고르고, 그다음 소리 내어 말해요' : '알맞은 말을 골라요'}</p>` + l.opts.map((o, oi) => `<button type="button" onclick="answerRelay(${oi})" class="jp-font w-full py-3 bg-white border border-orange-200 rounded-xl text-xs sm:text-sm font-bold text-left px-3 hover:bg-orange-50">${'①②③'[oi]} ${esc(o.t)}</button>`).join('')
                         : `<button type="button" onclick="showHint()" class="w-full py-2.5 rounded-2xl text-xs font-black ${(f.tries || 0) >= 2 ? 'bg-amber-400 text-amber-950 shadow' : 'bg-white border border-amber-300 text-amber-800'}">💡 힌트 보기 (보기 3개)</button>`}
                     <p class="text-xs font-bold text-red-600 min-h-[1rem]">${esc(rl.msg)}</p></div>`;
+                }
             } else if (rl.phase === 'speak') {
                 const nxt = rl.lines.slice(rl.cursor + 1).find(x => x.student), who = nxt ? nxt.by : (rl.order[(rl.order.indexOf(l.by) + 1) % 4]);
                 html += relaySpeakHTML(rl, l, who);
