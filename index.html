@@ -281,8 +281,10 @@
             <div class="sec" data-section="food">
                 <label class="block text-xs sm:text-sm font-black text-gray-800 mb-1.5">🗺️ [시장 담당] 어디에서, 누구에게?</label>
                 <select data-bind="plan.city" data-role="food" id="selCity" class="w-full bg-white border rounded-xl px-3 py-2 text-sm font-bold mb-1.5"></select>
+                <p id="cityHint" class="text-[11px] text-sky-800 mb-1.5 empty:hidden"></p>
                 <textarea data-bind="plan.cityWhy" data-role="food" maxlength="300" rows="3" placeholder="이 지역을 고른 이유를 자유롭게 적어요 (10자 이상, 300자까지)" class="w-full bg-white border rounded-xl px-3 py-2 text-sm mb-1.5"></textarea>
                 <select data-bind="plan.target" data-role="food" id="selTarget" class="w-full bg-white border rounded-xl px-3 py-2 text-sm font-bold mb-1.5"></select>
+                <p id="targetHint" class="text-[11px] text-sky-800 mb-1.5 empty:hidden"></p>
                 <textarea data-bind="plan.targetWhy" data-role="food" maxlength="300" rows="3" placeholder="이 손님을 고른 이유를 자유롭게 적어요 (10자 이상)" class="w-full bg-white border rounded-xl px-3 py-2 text-sm mb-1.5"></textarea>
                 <textarea data-bind="plan.concept" data-role="food" maxlength="150" rows="2" placeholder="우리 가게 컨셉 한 줄 (예: 시부야 학생들의 방과 후 닭갈비 아지트)" class="w-full bg-white border rounded-xl px-3 py-2 text-sm font-bold mb-1.5"></textarea>
             </div>
@@ -480,15 +482,29 @@ const themeBg = (k, th) => `background:url('images/bg_${k}.png') center/cover no
 
 const ANKE_URL = '';   // 현지반응(ANKE) 주소를 여기에 넣으면 5단계 [전체 보기] 탭의 "현지 반응 보러 가기" 버튼이 연결됩니다
 /* 5단계 선택지: 선생님이 여기만 고치면 됩니다 (홍보지에는 일본어 표기가 나갑니다) */
-const AREAS = [
-    { id: 'shibuya', jp: '東京 渋谷', kr: '도쿄 시부야' }, { id: 'shinokubo', jp: '東京 新大久保', kr: '도쿄 신오쿠보' },
-    { id: 'namba', jp: '大阪 難波', kr: '오사카 난바' }, { id: 'tenjin', jp: '福岡 天神', kr: '후쿠오카 텐진' },
-    { id: 'kyoto', jp: '京都 河原町', kr: '교토 가와라마치' }, { id: 'susukino', jp: '札幌 すすきの', kr: '삿포로 스스키노' }
+const AREAS = [   // 지역 10곳 — 고르면 아래에 한 줄 설명이 떠서, 이유를 쓰기 전에 더 찾아보는 출발점이 된다
+    { id: 'shibuya', jp: '東京 渋谷', kr: '도쿄 시부야', desc: '젊은이와 학생이 많이 모이는 유행의 거리' },
+    { id: 'shinokubo', jp: '東京 新大久保', kr: '도쿄 신오쿠보', desc: '한국 음식점과 화장품 가게가 모인 코리아타운, 한국을 좋아하는 젊은 손님이 많음' },
+    { id: 'harajuku', jp: '東京 原宿', kr: '도쿄 하라주쿠', desc: '디저트·간식 가게가 많고 10대 손님이 많이 찾는 거리' },
+    { id: 'namba', jp: '大阪 難波', kr: '오사카 난바', desc: '먹거리 골목이 많고 관광객이 붐비는 오사카의 번화가' },
+    { id: 'tsuruhashi', jp: '大阪 鶴橋', kr: '오사카 쓰루하시', desc: '한국 식재료 가게와 음식점이 많은 오사카의 코리아타운' },
+    { id: 'tenjin', jp: '福岡 天神', kr: '후쿠오카 텐진', desc: '규슈에서 가장 큰 번화가, 한국과 가까워 한국 관광객도 많음' },
+    { id: 'kyoto', jp: '京都 河原町', kr: '교토 가와라마치', desc: '전통과 관광의 도시, 외국인 관광객과 수학여행 학생이 많음' },
+    { id: 'sakae', jp: '名古屋 栄', kr: '나고야 사카에', desc: '나고야의 중심 번화가, 지역만의 먹거리 문화(나고야메시)가 강한 곳' },
+    { id: 'susukino', jp: '札幌 すすきの', kr: '삿포로 스스키노', desc: '홋카이도의 번화가, 추운 겨울에 따뜻한 음식이 인기' },
+    { id: 'naha', jp: '沖縄 那覇', kr: '오키나와 나하', desc: '따뜻한 남쪽 섬의 관광 거리(국제거리), 관광객이 많음' }
 ];
-const TARGETS = [
-    { id: 'student', jp: '学生さん', kr: '학생' }, { id: 'worker', jp: '会社員さん', kr: '직장인' },
-    { id: 'family', jp: 'ご家族づれ', kr: '가족 손님' }, { id: 'tourist', jp: '観光のお客さん', kr: '관광객' },
-    { id: 'solo', jp: '一人ごはんの方', kr: '혼밥 손님' }, { id: 'fan', jp: '韓国好きの若者', kr: '한국을 좋아하는 젊은이' }
+const TARGETS = [   // 손님 10종 — 고르면 아래에 어떤 손님인지 한 줄 설명
+    { id: 'student', jp: '学生さん', kr: '학생', desc: '방과 후 친구와 함께, 가격 부담이 적은 메뉴를 좋아함' },
+    { id: 'worker', jp: '会社員さん', kr: '직장인', desc: '점심시간이 짧아 빨리 나오고 빨리 먹을 수 있는 메뉴가 좋음' },
+    { id: 'family', jp: 'ご家族づれ', kr: '가족 손님', desc: '아이도 함께 먹을 수 있는 메뉴와 맛이 필요함' },
+    { id: 'tourist', jp: '観光のお客さん', kr: '관광객', desc: '걸으며 먹거나 사진 찍기 좋은 메뉴를 찾음' },
+    { id: 'solo', jp: '一人ごはんの方', kr: '혼밥 손님', desc: '혼자서도 편하게 먹을 수 있는 1인분 메뉴를 찾음' },
+    { id: 'fan', jp: '韓国好きの若者', kr: '한국을 좋아하는 젊은이', desc: '드라마·K-POP에서 본 한식을 직접 먹어 보고 싶어 함' },
+    { id: 'elder', jp: 'ご年配の方', kr: '어르신', desc: '자극이 적고 부드러운 맛, 천천히 먹을 수 있는 분위기를 좋아함' },
+    { id: 'couple', jp: 'カップル', kr: '커플', desc: '둘이 나눠 먹는 메뉴와 분위기 좋은 가게를 찾음' },
+    { id: 'healthy', jp: '健康志向の方', kr: '건강을 생각하는 손님', desc: '채소가 많고 몸에 좋은 메뉴에 관심이 많음' },
+    { id: 'spicy', jp: '辛いもの好きの方', kr: '매운 음식을 좋아하는 손님', desc: '매운맛에 도전하는 것을 즐김' }
 ];
 const STEPS = [
     { n: 1, screen: 'step1', title: '일본음식 도감 완성하기', q: '일본 사람들은 어떤 음식을 먹을까? 어떤 맛을 좋아할까?' },
@@ -2579,6 +2595,9 @@ function renderPlan() {
     const g = myGroup(), p = g.plan, mk = hasRole('marketing');
     $('flyerBox').innerHTML = flyerHTML(g);
     $('flyerNotes').innerHTML = planNotesHTML(g);
+    const ar = areaOf(p.city), tg = targetOf(p.target);
+    $('cityHint').textContent = ar && ar.desc ? `📌 ${ar.kr}: ${ar.desc} — 더 찾아보고 고른 이유를 써요` : '';
+    $('targetHint').textContent = tg && tg.desc ? `📌 ${tg.kr}: ${tg.desc}` : '';
     const tags = promoTagList(p);
     $('promoTagPick').innerHTML = PROMO_TAGS.map(t => `<button type="button" ${mk ? '' : 'disabled'} onclick="togglePromoTag('${t}')" class="px-2.5 py-1 rounded-full border text-xs font-bold ${tags.includes(t) ? 'bg-amber-500 border-amber-500 text-white' : 'bg-white border-amber-300 text-amber-800'}">${tags.includes(t) ? '☑' : '☐'} ${t}</button>`).join('');
     $('promoVers').innerHTML = promoVersHTML(p, mk);
