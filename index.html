@@ -324,7 +324,7 @@
     <div id="screen-practice" class="screen flex-col justify-between h-full w-full">
         <div class="shrink-0">
             <div class="flex items-center justify-between border-b border-orange-100 pb-3">
-                <button onclick="go('main')" class="text-sm font-bold text-orange-600 hover:text-orange-800">← 메인</button>
+                <button id="prBackBtn" onclick="go(ui.prBack || 'main')" class="text-sm font-bold text-orange-600 hover:text-orange-800">← 메인</button>
                 <div class="text-center min-w-0 px-2"><span class="text-base font-extrabold text-orange-950">🎧 혼자 연습하기</span><p class="text-[11px] sm:text-xs text-gray-500 font-medium mt-0.5">연습 기록이 남아 선생님의 피드백을 받을 수 있어요.</p></div>
                 <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-md">개인 연습</span>
             </div>
@@ -994,6 +994,10 @@ function go(name) {
     }
     stopListen();
     if (name !== ui.screen) logEvent('screen', { to: name });
+    if (name === 'practice' && ui.screen !== 'practice') {   // 연습을 마치면 들어온 곳(예: 3단계 릴레이)으로 돌아간다
+        ui.prBack = /^step\d$/.test(ui.screen) ? ui.screen : 'main';
+        const b = $('prBackBtn'); if (b) b.textContent = ui.prBack === 'main' ? '← 메인' : `← ${ui.prBack.slice(4)}단계로`;
+    }
     ui.screen = name;
     syncGuideVisibility();
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === `screen-${name}`));
