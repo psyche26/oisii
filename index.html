@@ -440,7 +440,7 @@
         </div>
     </div>
 
-    <!-- 오니기리군(AI 도우미) : 화면 틀. 실제 대답은 Supabase 연결 때 붙입니다 -->
+    <!-- 오니기리군(AI 도우미) : Supabase 서버 함수 onigiri 가 Claude 에게 물어 대답한다 -->
     <button id="guideBtn" type="button" onclick="toggleGuide()" aria-label="오니기리군에게 물어보기" title="오니기리군에게 물어보기" class="hidden absolute bottom-[96px] sm:bottom-[104px] right-1 z-40 w-16 h-16 rounded-full bg-white shadow-lg ring-2 ring-orange-300 hover:scale-105 transition"><span id="guideBtnPic" class="block w-full h-full"></span></button>
     <aside id="guidePanel" class="hidden absolute top-0 right-0 bottom-0 w-full sm:w-80 bg-white border-l-4 border-orange-300 shadow-2xl z-40 flex flex-col">
         <div class="flex items-center gap-2 bg-orange-500 text-white px-3 py-2.5">
@@ -1066,9 +1066,10 @@ function go(name) {
 }
 
 
-/* ===== 오니기리군(AI 도우미) 화면 틀 =====
- * 지금은 "준비 중" 답변만 보여 줍니다. Supabase 연결 때 askGuide()만 서버 함수 호출로 바꾸면 됩니다.
- * 규칙: 단서를 주고 되묻기 / 한 줄 설명은 대신 써 주지 않기 / 음식·식문화·일본어 표현 질문만 */
+/* ===== 오니기리군(AI 도우미) =====
+ * 학생 질문 → Supabase 서버 함수 'onigiri' → Claude(AI) → 대답. AI 열쇠는 서버(Secrets)에만 있다.
+ * 규칙(서버에서 정함): 단서를 주고 되묻기 / 한 줄 설명은 대신 써 주지 않기 / 음식·식문화·일본어 표현 질문만 / 안전 규칙
+ * 질문과 대답은 events 표(type='guide')에 남아 선생님 화면에서 볼 수 있다. */
 const GUIDE_NAME = 'おにぎりくん';
 const GUIDE_PIC = 'aihelp';                // images/aihelp.png 가 있으면 캐릭터 그림으로 교체됨
 /* 동그란 스티커 그림을 원형으로 꽉 차게 보여 준다 */
@@ -1091,9 +1092,9 @@ function renderGuide() {
     $('guideCtx').textContent = '지금: ' + guideContext();
     $('guideChips').innerHTML = (GUIDE_CHIPS[ui.screen] || GUIDE_CHIPS.step1).map((q, i) =>
         `<button type="button" onclick="useChip(${i})" class="text-[10px] font-bold bg-orange-50 border border-orange-200 text-orange-700 rounded-full px-2 py-1 text-left">${esc(q)}</button>`).join('');
-    const hello = `안녕하세요! 저는 ${GUIDE_NAME}예요 🍙 음식, 식문화, 일본어 표현이 궁금하면 물어보세요. 답을 바로 알려 주기보다 단서를 드릴게요. 한 줄 설명은 직접 써 주세요!`;
+    const hello = `안녕하세요! 저는 ${GUIDE_NAME}예요 🍙 음식, 식문화, 일본어 표현이 궁금하면 물어보세요. 답을 바로 알려 주기보다 단서를 드릴게요. 한 줄 설명은 직접 써 주세요!\n\n${GUIDE_AI ? '🤖 저는 사람이 아니라 AI예요. 틀릴 수도 있으니 중요한 건 선생님께 한 번 더 확인해요.' : '📦 저는 선생님이 넣어 둔 단서 상자에서 찾아 대답하는 도우미예요. 모르는 질문도 있어요!'} 이름·전화번호 같은 개인정보는 쓰지 말아요. 우리 대화는 선생님이 볼 수 있어요.`;
     $('guideLog').innerHTML = [{ who: 'bot', text: hello }, ...guideLog].map(m => m.who === 'bot'
-        ? `<div class="flex gap-1.5">${guideAvatar('w-8 h-8')}<div class="bg-white border border-orange-200 rounded-2xl rounded-tl-sm px-3 py-2 text-xs text-gray-700 leading-relaxed max-w-[85%]">${esc(m.text)}</div></div>`
+        ? `<div class="flex gap-1.5">${guideAvatar('w-8 h-8')}<div class="bg-white border border-orange-200 rounded-2xl rounded-tl-sm px-3 py-2 text-xs text-gray-700 leading-relaxed max-w-[85%] whitespace-pre-line ${m.wait ? 'animate-pulse text-gray-400' : ''}">${m.pic ? `<div class="mb-2 rounded-xl overflow-hidden bg-orange-50 flex justify-center">${picHTML(m.pic, '🍽️', 'w-full max-h-40 object-contain', 'text-5xl')}</div>` : ''}${esc(m.text)}</div></div>`
         : `<div class="flex justify-end"><div class="bg-orange-500 text-white rounded-2xl rounded-tr-sm px-3 py-2 text-xs leading-relaxed max-w-[85%]">${esc(m.text)}</div></div>`).join('');
     const box = $('guideLog'); box.scrollTop = box.scrollHeight;
 }
@@ -1103,14 +1104,206 @@ function toggleGuide(force) {
     if (open) { renderGuide(); $('guideInput').focus(); }
 }
 function useChip(i) { $('guideInput').value = (GUIDE_CHIPS[ui.screen] || GUIDE_CHIPS.step1)[i]; sendGuide(); }
-async function askGuide(question) {        // ★ Supabase 연결 때 이 함수만 서버 호출로 교체
-    return '지금은 준비 중이에요. 곧 대답할 수 있게 될 거예요! 🍙';
+/* ===== 오니기리군 무료 도우미 (AI 없이, 미리 넣어 둔 단서에서 찾아 대답) =====
+ * GUIDE_AI 를 true 로 바꾸고 서버 함수 onigiri 를 설정하면 Claude(AI)가 대답한다(유료).
+ * 아래 GUIDE_KB 에 { k: [찾을 낱말들], a: '대답', s: [잘 맞는 단계] } 를 더하면 도우미가 똑똑해진다.
+ * 학생이 물었는데 대답을 못 한 질문은 선생님 화면 '오니기리군 대화'에 '❓못 찾음'으로 남는다 → 보고 단서를 더하면 된다. */
+const GUIDE_AI = false || new URLSearchParams(location.search).has('ai');   // 주소 끝에 &ai 를 붙이면 그 화면에서만 AI로 대답(시험용). 모두에게 켜려면 false → true
+const KFOOD = [   // 한국 음식의 일본식 표기 (홍보지·메뉴판용)
+    ['김밥', 'キンパ'], ['떡볶이', 'トッポッキ'], ['비빔밥', 'ビビンバ'], ['불고기', 'プルコギ'], ['삼겹살', 'サムギョプサル'], ['전', 'チヂミ'], ['파전', 'パジョン(ねぎチヂミ)'],
+    ['호떡', 'ホットク'], ['김치찌개', 'キムチチゲ'], ['부대찌개', 'プデチゲ'], ['순두부', 'スンドゥブ'], ['김치', 'キムチ'], ['잡채', 'チャプチェ'], ['냉면', 'れいめん(冷麺)'],
+    ['닭갈비', 'タッカルビ'], ['양념치킨', 'ヤンニョムチキン'], ['치킨', 'チキン(韓国チキン)'], ['핫도그', 'ハットグ'], ['삼계탕', 'サムゲタン'], ['갈비', 'カルビ'], ['떡', 'トック'],
+    ['붕어빵', 'プンオパン(たい焼きに にた おかし)'], ['계란빵', 'ケランパン'], ['달고나', 'タルゴナ'], ['식혜', 'シッケ'], ['빙수', 'ピンス'], ['라면', 'ラミョン(韓国ラーメン)'],
+    ['순대', 'スンデ'], ['어묵', 'オムク(韓国おでん)'], ['만두', 'マンドゥ'], ['김치볶음밥', 'キムチポックンパ'], ['닭강정', 'タッカンジョン'], ['떡꼬치', 'トッコチ'], ['잡곡밥', 'チャプコクパ(ざっこくごはん)'],
+    ['갈비찜', 'カルビチム'], ['감자탕', 'カムジャタン'], ['떡국', 'トックク'], ['미역국', 'ワカメスープ(ミヨックク)'], ['된장찌개', 'テンジャンチゲ'], ['김치전', 'キムチチヂミ'],
+    ['해물파전', 'へムルパジョン(海鮮チヂミ)'], ['보쌈', 'ポッサム'], ['족발', 'チョッパル'], ['닭한마리', 'タッカンマリ'], ['찜닭', 'チムタク'], ['곱창', 'コプチャン'],
+    ['비빔냉면', 'ビビン冷麺'], ['칼국수', 'カルグクス'], ['수제비', 'スジェビ'], ['짜장면', 'チャジャン麺'], ['짬뽕', 'チャンポン(韓国式)'], ['탕수육', 'タンスユク'],
+    ['육회', 'ユッケ'], ['설렁탕', 'ソルロンタン'], ['갈비탕', 'カルビタン'], ['약과', 'ヤックァ'], ['꽈배기', 'クァベギ'], ['인절미', 'インジョルミ'], ['송편', 'ソンピョン'],
+    ['계란말이', 'ケランマリ(韓国風たまご焼き)'], ['떡갈비', 'トッカルビ'], ['라볶이', 'ラッポッキ'], ['로제떡볶이', 'ロゼトッポッキ'], ['치즈닭갈비', 'チーズタッカルビ'],
+    ['크로플', 'クロッフル'], ['바나나우유', 'バナナ牛乳(バナナウユ)'], ['유자차', 'ゆず茶'], ['미숫가루', 'ミスカル'], ['수정과', 'スジョングァ'], ['컵밥', 'コッパプ(カップごはん)'],
+    ['비빔국수', 'ビビングクス'], ['잔치국수', 'チャンチグクス'], ['김치찜', 'キムチチム'], ['닭볶음탕', 'タクポックムタン'], ['오징어볶음', 'オジンオポックム'], ['제육볶음', 'チェユクポックム']
+];
+const GUIDE_KB = [
+    { k: ['어서오세요', '어서 오세요', '인사', 'いらっしゃい', '맞이'], s: ['step3', 'step2'], a: '가게에 손님이 들어오면 「いらっしゃいませ!」(어서 오세요!)라고 밝게 인사해요. 그다음 「なんめいさまですか。」(몇 분이세요?)라고 물어봐요. 🙇 손님에게 어떤 표정으로 말하면 좋을까요?' },
+    { k: ['몇 분', '몇분', '몇 명', '몇명', '인원', '사람 수', 'なんめい'], s: ['step3'], a: '사람을 셀 때는 ひとり(1명)·ふたり(2명)·さんにん(3명)·よにん(4명)이에요. 직원은 「なんめいさまですか。」(몇 분이세요?)라고 물어요. 1명·2명만 모양이 다르니 꼭 기억해요! 👥' },
+    { k: ['개수', '몇 개', '몇개', '세는', '세나요', '셀 때', 'ひとつ', '물건'], s: ['step3', 'step2'], a: '물건은 ひとつ(1개)·ふたつ(2개)·みっつ(3개)·よっつ(4개)로 세요. 사람은 ひとり·ふたり…로 따로 세요! 「みっつ」「よっつ」의 작은 っ에서 한 박자 쉬어요. 🍡 「たこやきを ふたつ ください。」는 무슨 뜻일까요?' },
+    { k: ['주문', 'ください', '주세요', '시킬', '시키'], s: ['step3'], a: '주문할 때는 「〇〇を ください。」(〇〇을 주세요), 개수까지 말하려면 「〇〇を ひとつ ください。」예요. 직원은 「ごちゅうもんは?」(주문은요?)라고 물어요. 🍽️ 우리 조 메뉴로 한 번 바꿔 말해 볼까요?' },
+    { k: ['추천', 'おすすめ', '권하', '권할'], s: ['step2', 'step3', 'step5'], a: '추천 메뉴는 「おすすめ」예요. 손님은 「おすすめは なんですか。」(추천은 뭐예요?), 직원은 「〇〇が おすすめです。」 또는 「〇〇は いかがですか。」(〇〇은 어떠세요?)라고 말해요. ⭐ 우리 메뉴의 어떤 점을 추천 이유로 말할까요?' },
+    { k: ['합계', '전부', '모두 얼마', '총', 'ぜんぶで', '계산'], s: ['step3'], a: '합계 금액은 「ぜんぶで 〇〇えんです。」(전부 〇〇엔입니다)라고 말해요. 먼저 메뉴 가격 × 개수를 더해 보고, 숫자를 일본어로 읽어 봐요. 💴 궁금한 금액을 숫자로 물어보면 읽는 법을 알려 줄게요. (예: 1250엔 어떻게 읽어?)' },
+    { k: ['거스름', '잔돈', 'おつり', 'おかえし'], s: ['step3'], a: '거스름돈은 「おつり」예요. 직원은 「〇〇えんの おかえしです。」(〇〇엔 거슬러 드릴게요)라고 말해요. 💰 손님이 낸 돈 − 합계 = 거스름돈! 먼저 계산해 보고 그 금액을 일본어로 읽어 봐요.' },
+    { k: ['감사', '고맙', 'ありがとう', '또 오세요', '배웅'], s: ['step3'], a: '손님이 나갈 때는 「ありがとうございました!」(감사합니다!)라고 해요. 「また おこしください。」(또 오세요)를 덧붙이면 더 친절해요. 😊' },
+    { k: ['맛 표현', '맛표현', '맛있', 'おいしい', '맛을', '식감', '쫄깃', '바삭', '맵다', '매워', '달다', '달콤'], s: ['step2', 'step5'], a: '맛 표현 단서예요 😋\n・おいしい 맛있다 ・からい 맵다 ・ピリから 살짝 맵다 ・あまい 달다 ・あまから 달고 맵다\n・もちもち 쫄깃 ・サクサク 바삭 ・ふわふわ 폭신 ・あつあつ 뜨끈뜨끈\n우리 메뉴에 딱 맞는 표현은 무엇일까요?' },
+    { k: ['한 줄', '한줄', '설명 쓰', '설명을', '설명은'], s: ['step1', 'step2'], a: '한 줄 설명은 직접 써야 해요! ✍️ 이 세 가지를 찾아보면 쓰기 쉬워요.\n① 어디서·언제 시작됐나요? ② 무엇으로 만드나요? ③ 어떻게 먹으면 맛있나요?\n이 중 가장 재미있는 것 하나를 골라 한 문장으로 써 봐요.' },
+    { k: ['입간판', '문구', '캐치', 'キャッチ', '멈춰', '눈에 띄'], s: ['step2', 'step5'], a: '손님을 멈춰 세우는 문구 단서예요 👀\n・짧게! (10글자 안팎) ・맛이나 식감을 소리로(もちもち!) ・손님에게 말 걸기(〜は いかがですか?)\n우리 손님은 어떤 말에 발걸음을 멈출까요?' },
+    { k: ['초월번역', '초월 번역', '번역기', '번역', '직역', '말맛'], s: ['step5'], a: '초월번역은 낱말을 그대로 옮기는 게 아니라, 일본 손님이 읽었을 때 같은 느낌이 나게 옮기는 거예요. 🌏\n① 번역기 결과를 소리 내어 읽어 보고 ② 일본 가게에서 실제로 쓰는 표현인지 찾아보고 ③ 뜻·말맛·문화 중 무엇을 고쳤는지 이유를 남겨요. 번역기 문장에서 어색한 곳은 어디일까요?' },
+    { k: ['가타카나', '카타카나', '표기', '일본어로', '어떻게 써', '외래어', '이름을 일본'], s: ['step5', 'step1'], soft: true, a: '그 음식은 아직 제 단서 상자에 없어요. 이렇게 찾아보면 돼요! 🔎\n① 일본 검색 사이트에서 「음식 이름(한글 소리) + 韓国料理」로 찾아보기\n② 신오쿠보·쓰루하시 한식당의 일본어 메뉴판 사진 찾아보기\n③ 그래도 없으면 소리 나는 대로 가타카나로 옮겨 보기 (예: 김밥 → キンパ처럼 받침 소리에 주의!)\n찾은 표기는 선생님께 확인받고, 저에게도 알려 주면 다음부터 대답할게요. 한국 음식 표기 예: 김밥 キンパ, 떡볶이 トッポッキ' },
+    { k: ['지역', '어디에', '어디서 열', '장소', '위치'], s: ['step5'], a: '지역을 고를 때는 그곳에 어떤 손님이 많은지 생각해요. 🗾 지도 앱에서 그 거리를 찾아보고, 근처에 어떤 가게가 많은지 살펴봐요. "신오쿠보는 어때?"처럼 지역 이름으로 물어보면 단서를 줄게요.' },
+    { k: ['손님층', '손님', '타깃', '대상'], s: ['step5'], a: '손님을 정할 때는 그 손님이 언제·누구와·얼마로 먹고 싶어 할지 떠올려요. 👥 "직장인 손님은 어때?"처럼 물어보면 단서를 줄게요. 우리 메뉴와 가장 잘 어울리는 손님은 누구일까요?' },
+    { k: ['가격', '얼마로', '값', '엔으로'], s: ['step5', 'step2'], a: '가격은 일본의 비슷한 음식 값과 비교해서 정해요. 💴 예를 들어 오니기리는 약 190엔, 라멘은 약 800엔이에요. 일본 음식 이름으로 물어보면 참고 가격을 알려 줄게요. 우리 손님이 내기 좋은 가격은 얼마일까요?' },
+    { k: ['배려', '일본 손님', '매너', '예절'], s: ['step5', 'step4'], a: '일본 손님을 위한 배려 단서예요 🤝\n・매운 정도를 미리 알려 주기 ・개인 접시·덜어 먹는 숟가락 준비 ・물수건(おしぼり)\n4단계 사건 파일에서 본 차이 중 우리 가게에 꼭 필요한 건 무엇일까요?' },
+    { k: ['매운', '맵기', '매움', 'からい', '辛'], s: ['step4', 'step5'], a: '일본에도 매운 음식은 있지만, 한국보다 순한 맛에 익숙한 사람이 많아요. 🌶️ 그래서 맵기를 고를 수 있게 하거나 「ピリから」(살짝 매운)처럼 알려 주는 가게가 많아요. 우리 메뉴는 매운 정도를 어떻게 안내할까요?' },
+    { k: ['잘 먹겠습니다', 'いただきます', '잘먹겠', '잘 먹었', 'ごちそう'], s: ['step4', 'step3'], a: '「いただきます」는 먹기 전에, 「ごちそうさまでした」는 다 먹고 하는 인사예요. 🙏 いただきます에는 음식과 만든 사람에게 고마워하는 마음이 담겨 있다고 해요. 한국의 "잘 먹겠습니다"와 무엇이 같고 무엇이 다를까요?' },
+    { k: ['젓가락', '숟가락', '수저'], s: ['step4'], a: '일본에서는 밥과 국도 대부분 젓가락으로 먹고, 그릇을 손에 들고 먹어요. 🥢 한국은 숟가락을 많이 쓰고 그릇을 상에 둔 채 먹지요. 왜 이런 차이가 생겼을지 그릇의 모양과 재질을 떠올려 볼까요?' },
+    { k: ['물수건', 'おしぼり', '오시보리'], s: ['step4', 'step5'], a: '일본 음식점에서는 자리에 앉으면 「おしぼり」(물수건)를 주는 곳이 많아요. 🧻 손님을 맞이하는 작은 배려예요. 우리 팝업 가게에서는 어떤 작은 배려를 할 수 있을까요?' },
+    { k: ['팁'], s: ['step4'], a: '일본은 한국처럼 팁을 따로 주지 않는 문화예요. 💡 대신 직원의 정성스러운 응대(おもてなし)를 중요하게 여겨요. 우리 가게의 おもてなし는 무엇이 될까요?' },
+    { k: ['사건', '왜 문제', '무엇이 다른', '차이', '다른가', '다를까'], s: ['step4'], a: '사건 파일은 정답 찾기보다 두 문화의 생각을 비교하는 게 중요해요. 🔍\n① 한국 사람은 왜 그렇게 했을까? ② 일본 사람은 왜 놀랐을까? ③ 둘 다 존중하려면 어떻게 하면 좋을까?\n조원과 이 세 가지를 차례로 이야기해 봐요.' },
+    { k: ['홍보', '이벤트', '결제', '아이디어'], s: ['step5'], a: '홍보·이벤트 아이디어 단서예요 🎉\n・한국 문화 체험(제기차기, 한글 이름 써 주기) ・사진 찍기 좋은 포토존 ・SNS에 올리면 작은 덤\n일본은 교통카드·QR 결제도 많이 써요. 우리 손님이 가장 좋아할 아이디어는 무엇일까요?' },
+    { k: ['숫자', '읽는 법', '읽어', '읽나요', '읽기'], s: ['step2', 'step3'], a: '숫자를 넣어서 물어봐 주면 일본어 읽기를 알려 줄게요! 🔢 (예: "1580엔 어떻게 읽어?") 300·600·800, 3000·8000은 소리가 바뀌니(さんびゃく·ろっぴゃく·はっぴゃく, さんぜん·はっせん) 특히 조심해요.' }
+];
+const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? a : b; };   // 받침 있으면 a(은/이), 없으면 b(는/가)
+const JN = { one: ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'],
+    te: ['', 'じゅう', 'にじゅう', 'さんじゅう', 'よんじゅう', 'ごじゅう', 'ろくじゅう', 'ななじゅう', 'はちじゅう', 'きゅうじゅう'],
+    hu: ['', 'ひゃく', 'にひゃく', 'さんびゃく', 'よんひゃく', 'ごひゃく', 'ろっぴゃく', 'ななひゃく', 'はっぴゃく', 'きゅうひゃく'],
+    th: ['', 'せん', 'にせん', 'さんぜん', 'よんせん', 'ごせん', 'ろくせん', 'ななせん', 'はっせん', 'きゅうせん'] };
+function jpUnder10000(n, inMan) {   // 1~9999 를 덩어리로 나눠 [숫자, 읽기] 목록으로
+    const th = Math.floor(n / 1000), hu = Math.floor(n % 1000 / 100), te = Math.floor(n % 100 / 10), one = n % 10, out = [];
+    if (th) out.push([th * 1000, th === 1 && inMan ? 'いっせん' : JN.th[th]]);
+    if (hu) out.push([hu * 100, JN.hu[hu]]);
+    if (te) out.push([te * 10, JN.te[te]]);
+    if (one) out.push([one, JN.one[one]]);
+    return out;
 }
+function yenExplain(v) {   // 1엔 ~ 99,999,999엔: 읽기 + 덩어리 풀이 + 조심할 점
+    const man = Math.floor(v / 10000), rest = v % 10000, chunks = [];
+    if (man) { const m = jpUnder10000(man, true).map(c => c[1]).join(''); chunks.push([`${man.toLocaleString()}만`, (man === 1 ? 'いち' : m) + 'まん']); }
+    jpUnder10000(rest, false).forEach(([n, r], i, a) => chunks.push([n.toLocaleString(), (n === 4 && i === a.length - 1) ? 'よ' : r]));
+    const read = chunks.map(c => c[1]).join('') + 'えん';
+    const notes = [], d = x => Math.floor(rest / x) % 10;
+    if (man) notes.push(`만(万)은 한국어처럼 '만'이라고만 하지 않고 꼭 숫자를 붙여요: 1万 いちまん, 2万 にまん, 10万 じゅうまん`);
+    if (man >= 1000 && Math.floor(man / 1000) === 1) notes.push('1000万은 いっせんまん이라고 읽어요');
+    if (d(1000) === 1) notes.push('1000은 いっせん이 아니라 그냥 せん');
+    if (d(1000) === 3) notes.push('3000은 さんせん이 아니라 さん「ぜ」ん');
+    if (d(1000) === 8) notes.push('8000은 はちせん이 아니라 は「っ」せん');
+    if (d(100) === 1) notes.push('100은 いちひゃく가 아니라 ひゃく');
+    if (d(100) === 3) notes.push('300은 さん「び」ゃく');
+    if (d(100) === 6) notes.push('600은 ろ「っぴ」ゃく');
+    if (d(100) === 8) notes.push('800은 は「っぴ」ゃく');
+    if (d(10) === 1) notes.push('10은 いちじゅう가 아니라 じゅう');
+    if (rest % 10 === 4) notes.push('끝자리 4엔은 よんえん이 아니라 「よえん」');
+    if (rest % 10 === 9 || d(10) === 9) notes.push('9는 く가 아니라 きゅう');
+    if (rest % 10 === 7 || d(10) === 7) notes.push('7은 しち보다 なな를 많이 써요');
+    return `${v.toLocaleString()}엔 → 「${read}」\n\n🧩 나눠 읽기: ${chunks.map(c => `${c[0]}(${c[1]})`).join(' + ')} + 엔(えん)` +
+        (notes.length ? `\n\n⚠️ 조심할 점\n・${notes.join('\n・')}` : '') + '\n\n소리 내어 세 번 읽어 볼까요? 💴';
+}
+const FOOD_DESC = {
+    sushi: '식초로 간을 한 밥 위에 생선회 등을 올린 일본의 대표 음식이에요. 손으로 쥐어 만드는 にぎりずし가 가장 유명해요.',
+    shabu: '얇게 썬 고기를 끓는 국물에 살짝 흔들어 익혀 소스에 찍어 먹는 냄비 요리예요. 고기를 흔드는 소리에서 이름이 왔다고 해요.',
+    miso: '일본 된장(みそ)으로 국물 맛을 낸 라멘이에요. 홋카이도 삿포로의 미소라멘이 유명해요.',
+    gyudon: '얇게 썬 소고기와 양파를 달콤짭짤하게 졸여 밥 위에 얹은 덮밥이에요. 빠르고 싸게 먹을 수 있어 직장인에게 인기예요.',
+    takoyaki: '밀가루 반죽에 문어(たこ)를 넣고 동그랗게 구운 오사카의 대표 간식이에요. 소스와 가쓰오부시를 뿌려 먹어요.',
+    onigiri: '밥을 삼각형이나 둥근 모양으로 뭉쳐 김으로 감싼 주먹밥이에요. 매실장아찌(うめぼし)·연어·참치마요 등을 넣고, 편의점에서도 많이 팔아요.',
+    curry: '인도에서 영국을 거쳐 들어와 일본식으로 바뀐 걸쭉한 카레라이스예요. 일본 가정에서 아주 자주 먹어요.',
+    sukiyaki: '소고기·채소·두부를 간장과 설탕으로 달콤짭짤하게 끓이는 냄비 요리예요. 날달걀을 풀어 찍어 먹는 것이 특징이에요.',
+    tonkotsu: '돼지 뼈를 오래 끓인 뽀얗고 진한 국물의 라멘이에요. 후쿠오카(하카타)가 본고장으로 유명해요.',
+    sashimi: '신선한 생선을 얇게 썰어 간장과 와사비에 찍어 먹는 음식이에요. 밥 없이 회만 먹는다는 점이 스시와 달라요.',
+    katsudon: '돈가스를 양파와 함께 달걀로 덮어 밥 위에 얹은 덮밥이에요. \'이긴다(勝つ)\'와 소리가 같아 시험 전에 먹기도 해요.',
+    yakisoba: '면을 고기·양배추와 함께 철판에 볶아 소스로 맛을 낸 음식이에요. 축제 노점의 단골 메뉴예요.',
+    soba: '메밀국수를 대나무 발(ざる)에 올려 차가운 쯔유에 찍어 먹는 음식이에요. 한 해 마지막 날에 먹는 풍습(年越しそば)도 있어요.',
+    katsukare: '카레라이스 위에 돈가스를 올린 음식이에요. 바삭한 튀김과 카레를 함께 먹을 수 있어 인기가 많아요.',
+    gyukatsu: '소고기에 튀김옷을 입혀 겉만 짧게 튀긴 음식이에요. 속이 붉은 상태로 나와 작은 화로에 직접 구워 먹기도 해요.',
+    tendon: '새우·채소 튀김(てんぷら)을 밥 위에 올리고 달콤한 소스를 뿌린 덮밥이에요.',
+    tonkatsu: '돼지고기에 빵가루를 입혀 두껍게 튀긴 음식이에요. 채 썬 양배추와 소스를 곁들여 먹고, 한국 돈가스의 뿌리가 된 음식이에요.',
+    melon: '초록색 멜론 맛 탄산음료예요. 위에 아이스크림을 올린 クリームソーダ로 찻집에서 많이 팔아요.',
+    ochazuke: '밥 위에 김·연어·매실 등을 올리고 녹차나 육수를 부어 먹는 간단한 음식이에요.',
+    oyakodon: '닭고기와 달걀을 함께 익혀 밥 위에 얹은 덮밥이에요. 닭(부모)과 달걀(자식)이 함께라서 親子(부모와 자식)라는 이름이 붙었어요.',
+    kaisendon: '여러 가지 해산물 회를 밥 위에 듬뿍 올린 덮밥이에요. 항구 근처 시장에서 특히 인기예요.',
+    kakigori: '얼음을 곱게 갈아 시럽을 뿌린 일본식 빙수예요. 여름 축제의 대표 간식이에요.',
+    udon: '굵고 쫄깃한 밀가루 면을 국물에 넣어 먹는 음식이에요. 가가와현의 사누키 우동이 유명해요.',
+    matcha: '찻잎을 곱게 간 녹차 가루, 또는 그것을 물에 풀어 마시는 차예요. 다도에 쓰이고 아이스크림·과자 맛으로도 인기예요.',
+    oolong: '반쯤 발효시킨 중국에서 온 차예요. 일본에서는 페트병 음료로 흔하고 식사와 함께 자주 마셔요.',
+    okonomi: '밀가루 반죽에 양배추와 좋아하는 재료를 넣어 철판에 구운 음식이에요. \'좋아하는 것(お好み)을 넣어 굽는다\'는 뜻이고 오사카식·히로시마식이 유명해요.',
+    yakitori: '닭고기를 꼬치에 꽂아 숯불에 구운 음식이에요. 소금(しお)이나 달콤한 소스(たれ)로 맛을 골라요.',
+    dango: '쌀가루 반죽을 동글게 빚어 꼬치에 꽂은 떡 간식이에요. 달콤짭짤한 소스를 바른 みたらしだんご가 유명해요.',
+    ramune: '병 입구를 유리구슬로 막은 탄산음료예요. 구슬을 눌러 따서 마시고, 여름 축제에서 많이 팔아요.',
+    yakiniku: '고기를 불판에 직접 구워 소스에 찍어 먹는 일본식 고기구이예요. 한국식 고기구이의 영향을 받아 발전했다는 이야기도 있어요.',
+    taiyaki: '도미(たい) 모양 틀에 반죽과 팥을 넣어 구운 빵이에요. 한국의 붕어빵과 많이 닮았어요.',
+    jingisukan: '양고기를 가운데가 볼록한 철판에서 채소와 함께 구워 먹는 홋카이도의 향토 요리예요.',
+    hitsumabushi: '구운 장어를 잘게 썰어 밥 위에 올린 나고야의 향토 요리예요. 그대로, 양념을 더해, 차를 부어 세 가지 방법으로 먹어요.',
+    nagasaki: '해산물과 채소를 듬뿍 넣은 뽀얀 국물에 굵은 면을 넣은 나가사키의 향토 요리예요. 한국의 빨간 짬뽕과 달리 맵지 않아요.',
+    karaage: '간장·생강 등으로 밑간한 닭고기에 가루를 입혀 튀긴 일본식 닭튀김이에요. 도시락 반찬으로도 인기예요.',
+    natto: '삶은 콩을 발효시킨 끈적끈적한 음식이에요. 간장·겨자를 섞어 밥에 얹어 먹고, 냄새가 강한 편이에요.',
+    tempura: '새우·생선·채소에 묽은 반죽을 입혀 가볍게 튀긴 음식이에요. 쯔유나 소금에 찍어 먹어요.',
+    gyoza: '다진 고기와 채소를 얇은 피로 싼 만두예요. 일본에서는 밑면을 바삭하게 구운 焼き餃子를 많이 먹어요.',
+    kushikatsu: '고기·채소를 꼬치에 꽂아 튀긴 오사카의 음식이에요. 함께 쓰는 소스에 \'두 번 찍기 금지\'라는 규칙이 유명해요.',
+    korokke: '으깬 감자에 고기 등을 섞어 빵가루를 입혀 튀긴 음식이에요. 정육점·편의점에서 싸게 사 먹는 간식이에요.',
+    oden: '무·달걀·어묵·곤약 등을 맑은 국물에 오래 끓인 음식이에요. 겨울에는 편의점에서도 팔아요.',
+    fruitsando: '부드러운 식빵에 생크림과 과일을 넣은 샌드위치예요. 자른 단면이 예뻐 사진 찍기 좋은 간식으로 인기예요.',
+    teishoku: '밥·국·메인 반찬·작은 반찬을 한 쟁반에 차려 내는 일본식 백반 차림이에요. 점심 메뉴로 많이 먹어요.',
+    monja: '묽은 반죽과 재료를 철판에서 볶듯이 구워 작은 주걱으로 떠먹는 도쿄 쓰키시마의 향토 음식이에요.',
+    bento: '밥과 반찬을 한 통에 담은 일본식 도시락이에요. 역에서 파는 에키벤(駅弁)처럼 지역마다 특색 있는 도시락이 있어요.'
+};
+let guidePic = null, guideSoftMiss = false;   // guideSoftMiss: 대답은 했지만 선생님이 단서를 더하면 좋은 질문   // 대답에 함께 보여 줄 음식 그림 (images/코드.png)
+const gNorm = t => String(t || '').toLowerCase().replace(/[\s.,!?~·…'"()（）「」？！。、]/g, '');
+function localGuide(q) {
+    const raw = String(q || ''), n = gNorm(raw), step = ui.screen; guidePic = null; guideSoftMiss = false;
+    const g = state.user && state.groups[state.user.group];
+    // ① 금액(숫자) 읽기
+    const num = raw.replace(/,/g, '').match(/\d{1,9}/);
+    if (num) {
+        const v = parseInt(num[0], 10);
+        if (v >= 1 && v <= 99999999) return yenExplain(v);
+        if (v > 99999999) return '1억 엔이 넘는 금액은 가게에서 거의 쓰지 않아서 단서 상자에 없어요. 1억 엔 아래 금액으로 물어봐 줄래요? 💴';
+    }
+    // ② 일본 음식 (도감의 45가지 메뉴)
+    const foodName = f => f.kr.replace(/\(.*?\)/g, '');
+    let food = MENU_POOL.find(f => n.includes(gNorm(foodName(f))) || n.includes(gNorm(f.kana)));
+    if (!food && /이음식|우리음식|우리메뉴|이메뉴/.test(n) && g && g.food && g.food.code) food = MENU_POOL.find(f => f.id === g.food.code);
+    if (food) {
+        const p = MENU_PRICE[food.id];
+        const nm = foodName(food);
+        guidePic = food.id;
+        if (step === 'step1') return `${food.icon} ${nm}${josa(nm, '은', '는')} 일본어 이름이 「${food.kana[0]}」로 시작하는 ${food.kana.length}글자예요. (전부 알려 주면 도감 문제가 너무 쉬워지니까 나머지는 직접 찾아봐요! 😉)\n\n조사 단서: ① 어디서 시작됐을까? ② 무엇으로 만들까? ③ 어떻게 먹으면 맛있을까? 하나를 골라 직접 찾아보고 한 줄 설명은 내 말로 써 봐요! ✍️`;
+        return `${food.icon} ${nm}(${food.kana})\n${FOOD_DESC[food.id] || ''}${p ? `\n💴 일본 가게 참고 가격: 약 ${p.toLocaleString()}엔(${yenRead(p)})` : ''}\n\n우리 한식 메뉴와 비교하면 무엇이 닮았고 무엇이 다를까요?`;
+    }
+    // ③ 한국 음식 일본식 표기
+    const kf = [...KFOOD].sort((a, b) => b[0].length - a[0].length).find(([k]) => n.includes(gNorm(k)));
+    if (kf) return `${kf[0]}${josa(kf[0], '은', '는')} 일본에서 보통 「${kf[1]}」라고 써요. 🇰🇷 일본 가게 메뉴판이나 홍보물에서도 이렇게 쓰는지 한 번 더 찾아보면 좋아요. 일본 손님에게 어떤 음식인지 한마디로 소개한다면?`;
+    // ④ 지역·손님
+    const area = AREAS.find(a => n.includes(gNorm(a.kr.split(' ').pop())) || n.includes(gNorm(a.jp.split(' ').pop())));
+    if (area) return `🗾 ${area.kr}(${area.jp}): ${area.desc}. 지도 앱으로 그 거리를 둘러보고, 우리 메뉴를 좋아할 손님이 많을지 생각해 봐요!`;
+    const tg = TARGETS.find(t => n.includes(gNorm(t.kr)));
+    if (tg) return `👥 ${tg.kr} 손님(${tg.jp}): ${tg.desc}. 이 손님이 우리 가게에 오면 무엇을 가장 반가워할까요?`;
+    // ⑤ 낱말 단서 찾기
+    let best = null, bs = 0;
+    GUIDE_KB.forEach(e => { let sc = e.k.filter(k => n.includes(gNorm(k))).length; if (sc && e.s && e.s.includes(step)) sc += 0.5; if (sc > bs) { bs = sc; best = e; } });
+    if (best) { if (best.soft) guideSoftMiss = true; return best.a; }
+    return null;
+}
+const GUIDE_MISS = '음… 그 질문은 아직 제 단서 상자에 없어요. 🍙 이렇게 물어보면 알려 줄 수 있어요.\n・일본 음식 이름 (예: 다코야키는?)\n・한국 음식 표기 (예: 떡볶이 일본어로?)\n・금액 읽기 (예: 1280엔 어떻게 읽어?)\n・주문·인사·거스름돈·맛 표현·초월번역\n그래도 모르겠으면 조원이나 선생님께 물어봐요!';
+async function askGuide(question, history) {
+    if (!GUIDE_AI) { const a = localGuide(question); return { a: a || GUIDE_MISS, miss: !a || guideSoftMiss, pic: guidePic }; }
+    if (/\d/.test(question)) { const a = localGuide(question); if (a) return { a, pic: guidePic }; }   // 금액 읽기는 계산이 정확한 단서 상자가 맡는다
+    const ai = await askGuideAI(question, history);
+    if (ai.startsWith('앗,')) { const a = localGuide(question); if (a) return { a: a + '\n\n(지금은 AI 연결이 잠시 안 돼서 단서 상자에서 찾아 왔어요.)' }; }
+    return { a: ai };
+}
+async function askGuideAI(question, history) {
+    if (!ONLINE || !Sync.sb) return '인터넷에 연결되어 있을 때만 대답할 수 있어요. 🍙';
+    try {
+        const { data, error } = await Sync.sb.functions.invoke('onigiri', { body: { question, step: ui.screen, ctx: guideContext(), history } });
+        if (error) {
+            let msg = error.message;
+            try { const b = await error.context.json(); if (b && b.error) msg = b.error; } catch (_) { }
+            return '앗, 지금은 대답하지 못했어요. 😢 (' + msg + ')';
+        }
+        if (data && data.error) return '앗, 지금은 대답하지 못했어요. 😢 (' + data.error + ')';
+        return (data && data.answer) || '음… 다시 한 번 물어봐 줄래요? 🍙';
+    } catch (e) { return '앗, 연결이 잠깐 끊겼어요. 다시 물어봐 줄래요? (' + (e.message || e) + ')'; }
+}
+let guideBusy = false;
 async function sendGuide(e) {
     if (e) e.preventDefault();
+    if (guideBusy) return;
     const q = $('guideInput').value.trim(); if (!q) return;
-    $('guideInput').value = ''; guideLog.push({ who: 'me', text: q }); renderGuide();
-    const a = await askGuide(q); guideLog.push({ who: 'bot', text: a }); renderGuide();
+    const history = guideLog.filter(m => !m.wait).slice(-6).map(m => ({ who: m.who, text: m.text }));
+    $('guideInput').value = ''; guideLog.push({ who: 'me', text: q });
+    const wait = { who: 'bot', text: '생각하는 중이에요… 🍙', wait: true }; guideLog.push(wait); renderGuide();
+    guideBusy = true;
+    const r = await askGuide(q, history);
+    if (!GUIDE_AI) await new Promise(res => setTimeout(res, 400));   // 단서를 찾는 느낌으로 잠깐 기다림
+    guideBusy = false;
+    guideLog.splice(guideLog.indexOf(wait), 1, { who: 'bot', text: r.a, pic: r.pic }); renderGuide();
+    logEvent('guide', { q, a: r.a, miss: !!r.miss, by: state.user && state.user.name }, ui.screen); flushEvents();
 }
 function syncGuideVisibility() {           // 로그인 화면에서는 숨김
     $('guideBtnPic').innerHTML = guideAvatar('w-full h-full', 'text-4xl'); $('guideHeadPic').innerHTML = guideAvatar('w-9 h-9', 'text-2xl');
@@ -1537,7 +1730,7 @@ const W_HU = { 1: ['いちひゃく'], 3: ['さんひゃく'], 4: ['しひゃく
 const W_TE = { 1: ['いちじゅう'], 4: ['しじゅう'], 6: ['ろっじゅう'], 9: ['くじゅう'] };
 const EXTRA_WRONG = ['さんびゃく', 'ろっぴゃく', 'はっぴゃく', 'さんぜん', 'はっせん', 'よひゃく', 'よんぜん', 'ななぜん'];
 const R_MAN = { 1: ['いちまん'] }, W_MAN = { 1: ['まん'] };   // 10,000엔(いちまんえん)까지 읽기
-const R_ONE = { 1: ['いち'], 2: ['に'], 3: ['さん'], 4: ['よん'], 5: ['ご'], 6: ['ろく'], 7: ['なな', 'しち'], 8: ['はち'], 9: ['きゅう'] }, W_ONE = { 4: ['し'], 9: ['く'] };   // 일의 자리 (마트 가격 138円 등)
+const R_ONE = { 1: ['いち'], 2: ['に'], 3: ['さん'], 4: ['よ', 'よん'], 5: ['ご'], 6: ['ろく'], 7: ['なな', 'しち'], 8: ['はち'], 9: ['きゅう'] }, W_ONE = { 4: ['し'], 9: ['く'] };   // 일의 자리 (마트 가격 138円 등). 4円은 よえん이 바른 읽기(よんえん도 인식은 허용)
 function priceParts(p) {
     const man = Math.floor(p / 10000), th = Math.floor(p % 10000 / 1000), hu = Math.floor(p % 1000 / 100), te = Math.floor(p % 100 / 10), parts = [];
     if (man) parts.push({ alts: R_MAN[man] || [], wrong: W_MAN[man] || [] });
